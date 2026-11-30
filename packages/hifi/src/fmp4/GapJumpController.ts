@@ -37,7 +37,7 @@ export class GapJumpController {
   }
 
   jumpGap(audio: HTMLAudioElement, buffered: TimeRanges): void {
-    if (audio.paused || buffered.length < 2) {
+    if (audio.seeking || audio.paused || buffered.length < 2) {
       return;
     }
 

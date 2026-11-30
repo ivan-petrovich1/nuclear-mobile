@@ -470,7 +470,9 @@ describe('Fork safeguards (protects custom features across upstream syncs)', () 
       expect(mainRs).toContain('state.restore-props=false');
 
       const soundProvider = readPlayerFile('src/components/SoundProvider.tsx');
-      expect(soundProvider).toContain('key={src.url}');
+      expect(soundProvider).toContain('isLinuxWebKitRuntime');
+      expect(soundProvider).toContain('key={soundKey}');
+      expect(soundProvider).toContain('seekVersion');
     });
   });
 });

@@ -1,7 +1,10 @@
 import { waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 
+import { eventBus } from '../services/eventBus';
 import { providersHost } from '../services/providersHost';
+import { streamResolution } from '../services/streamResolution';
+import { getTrackDownloadKey, useDownloadStore } from '../stores/downloadStore';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useSoundStore } from '../stores/soundStore';
@@ -42,6 +45,7 @@ describe('Stream Resolution Integration', () => {
     useSettingsStore.getState().setValue('playback.streamExpiryMs', 3600000);
     useSettingsStore.getState().setValue('playback.streamResolutionRetries', 1);
     useStartupStore.setState({ isStartingUp: false });
+    useDownloadStore.setState({ items: {}, downloadingKeys: {} });
 
     providersHost.clear();
   });
@@ -616,6 +620,140 @@ describe('Stream Resolution Integration', () => {
       const soundState = StreamResolutionWrapper.getSoundState();
       expect(soundState.status).toBe('stopped');
       expect(soundState.src).toBeNull();
+    });
+  });
+
+  describe('downloaded track resolution stability', () => {
+    it('does not re-resolve or double-start a downloaded track with streamId metadata', async () => {
+      const firstTrack = createMockTrack('Downloaded One');
+      const secondTrack = createMockTrack('Downloaded Two');
+      const key1 = getTrackDownloadKey(firstTrack);
+      const key2 = getTrackDownloadKey(secondTrack);
+      useDownloadStore.setState({
+        items: {
+          [key1]: {
+            key: key1,
+            fileName: 'downloaded_one.m4a',
+            title: firstTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            streamId: 'yt-dl-1',
+            provider: 'youtube',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+          [key2]: {
+            key: key2,
+            fileName: 'downloaded_two.m4a',
+            title: secondTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            streamId: 'yt-dl-2',
+            provider: 'youtube',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+        },
+        downloadingKeys: {},
+      });
+
+      const resolveSpy = vi.spyOn(streamResolution, 'resolve');
+      const startedSpy = vi.fn();
+      const unsubStarted = eventBus.on('trackStarted', startedSpy);
+
+      try {
+        QueueWrapper.initQueue([
+          { id: 'q-1', track: firstTrack, status: 'idle', addedAtIso: '' },
+          { id: 'q-2', track: secondTrack, status: 'idle', addedAtIso: '' },
+        ]);
+        await QueueWrapper.mount();
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/downloaded_one.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+
+        useQueueStore.getState().goToIndex(1);
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/downloaded_two.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(resolveSpy).toHaveBeenCalledTimes(2);
+        expect(startedSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        unsubStarted();
+        resolveSpy.mockRestore();
+        useDownloadStore.setState({ items: {}, downloadingKeys: {} });
+      }
+    });
+
+    it('does not re-resolve an already-playing legacy offline track when streamCandidates are backfilled', async () => {
+      const legacyTrack = createMockTrack('Legacy Offline Song');
+      const dlKey = getTrackDownloadKey(legacyTrack);
+      useDownloadStore.setState({
+        items: {
+          [dlKey]: {
+            key: dlKey,
+            fileName: 'legacy_offline.m4a',
+            title: legacyTrack.title,
+            artist: 'Test Artist',
+            container: 'm4a',
+            downloadedAtIso: '2026-11-30T00:00:00.000Z',
+          },
+        },
+        downloadingKeys: {},
+      });
+
+      const resolveSpy = vi.spyOn(streamResolution, 'resolve');
+      try {
+        QueueWrapper.initQueue([
+          {
+            id: 'q-legacy',
+            track: legacyTrack,
+            status: 'idle',
+            addedAtIso: '',
+          },
+        ]);
+        await QueueWrapper.mount();
+
+        await waitFor(() => {
+          expect(useSoundStore.getState().src?.url).toBe(
+            'http://127.0.0.1:9100/local/legacy_offline.m4a',
+          );
+          expect(StreamResolutionWrapper.getCurrentQueueItem()?.status).toBe(
+            'success',
+          );
+        });
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+
+        const current = StreamResolutionWrapper.getCurrentQueueItem()!;
+        useQueueStore.getState().updateItemState(current.id, {
+          track: {
+            ...current.track,
+            streamCandidates: [
+              createMockCandidate('yt-backfill', 'Backfilled'),
+            ],
+          },
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(resolveSpy).toHaveBeenCalledTimes(1);
+        expect(useSoundStore.getState().src?.url).toBe(
+          'http://127.0.0.1:9100/local/legacy_offline.m4a',
+        );
+      } finally {
+        resolveSpy.mockRestore();
+        useDownloadStore.setState({ items: {}, downloadingKeys: {} });
+      }
     });
   });
 });

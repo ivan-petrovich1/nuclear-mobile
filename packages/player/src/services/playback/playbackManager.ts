@@ -3,6 +3,7 @@ import type { QueueItem, Track } from '@nuclearplayer/model';
 
 import { useQueueStore } from '../../stores/queue/queueStore';
 import { useSoundStore } from '../../stores/soundStore';
+import { isLinuxWebKitRuntime } from '../../utils/runtime';
 import { eventBus } from '../eventBus';
 import { playbackSettings } from '../playbackSettings';
 
@@ -175,7 +176,7 @@ export class PlaybackManager {
     if (playbackSettings.repeatMode === 'one') {
       useSoundStore.getState().seekTo(0);
       useSoundStore.getState().play();
-      if (typeof document !== 'undefined') {
+      if (!isLinuxWebKitRuntime() && typeof document !== 'undefined') {
         const audio = document.querySelector('audio');
         if (audio) {
           const restartAudio = () => {

@@ -12,6 +12,7 @@ import { useSoundStore } from '../stores/soundStore';
 import { haptic, initAndroidMediaBridge } from './androidMediaBridge';
 import { triggerEndlessRadio } from './endlessRadio';
 import { httpHost } from './httpHost';
+import { initKaraokeAi } from './karaokeAi';
 import { initP2pSync } from './p2pSync';
 import { playbackManager } from './playback';
 import { playbackSettings } from './playbackSettings';
@@ -25,6 +26,12 @@ export type LrcLine = {
   timeSec: number;
   text: string;
 };
+
+export type KaraokeMode = 'ai' | 'realtime';
+export type KaraokeAiModel = 'hq' | 'fast';
+
+export const isAiInstrumentalUrl = (url?: string | null): boolean =>
+  Boolean(url && url.includes('/karaoke/'));
 
 export const getActiveLyricLine = (
   syncedLyrics: LrcLine[],
@@ -113,6 +120,8 @@ type MobileEnhancementsState = {
   visualizerEnabled: boolean;
   floatingLyricsEnabled: boolean;
   karaokeEnabled: boolean;
+  karaokeMode: KaraokeMode;
+  karaokeAiModel: KaraokeAiModel;
   crossfadeSeconds: number;
   silenceTrimEnabled: boolean;
   endlessRadioEnabled: boolean;
@@ -150,6 +159,8 @@ type MobileEnhancementsState = {
   setFloatingLyricsEnabled: (enabled: boolean) => void;
   toggleFloatingLyrics: () => void;
   setKaraokeEnabled: (enabled: boolean) => void;
+  setKaraokeMode: (mode: KaraokeMode) => void;
+  setKaraokeAiModel: (model: KaraokeAiModel) => void;
   setCrossfadeSeconds: (sec: number) => void;
   setSilenceTrimEnabled: (enabled: boolean) => void;
   setEndlessRadioEnabled: (enabled: boolean) => void;
@@ -193,6 +204,8 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
       visualizerEnabled: true,
       floatingLyricsEnabled: true,
       karaokeEnabled: false,
+      karaokeMode: 'ai',
+      karaokeAiModel: 'hq',
       crossfadeSeconds: 0,
       silenceTrimEnabled: false,
       endlessRadioEnabled: false,
@@ -299,6 +312,8 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
           floatingLyricsEnabled: !state.floatingLyricsEnabled,
         })),
       setKaraokeEnabled: (karaokeEnabled) => set({ karaokeEnabled }),
+      setKaraokeMode: (karaokeMode) => set({ karaokeMode }),
+      setKaraokeAiModel: (karaokeAiModel) => set({ karaokeAiModel }),
       setCrossfadeSeconds: (crossfadeSeconds) => set({ crossfadeSeconds }),
       setSilenceTrimEnabled: (silenceTrimEnabled) =>
         set({ silenceTrimEnabled }),
@@ -334,6 +349,8 @@ export const useMobileEnhancementsStore = create<MobileEnhancementsState>()(
         trackBookmarks: state.trackBookmarks,
         visualizerEnabled: state.visualizerEnabled,
         floatingLyricsEnabled: state.floatingLyricsEnabled,
+        karaokeMode: state.karaokeMode,
+        karaokeAiModel: state.karaokeAiModel,
         crossfadeSeconds: state.crossfadeSeconds,
         silenceTrimEnabled: state.silenceTrimEnabled,
         endlessRadioEnabled: state.endlessRadioEnabled,
@@ -622,7 +639,7 @@ const queryLrcLib = async (url: string): Promise<LrcLibResult[] | null> => {
     return null;
   }
   const resp = await httpHost.fetch(url, {
-    headers: { 'User-Agent': 'NuclearPlayer/1.1.2' },
+    headers: { 'User-Agent': 'NuclearPlayer/1.1.3' },
   });
   if (resp.status === 429 || resp.status >= 500) {
     const retryRaw =
@@ -953,15 +970,26 @@ export const syncAudioElementDsp = () => {
       preservesPitch?: boolean;
       webkitPreservesPitch?: boolean;
     };
-    if (audioWithPitch.preservesPitch !== undefined) {
+    if (
+      audioWithPitch.preservesPitch !== undefined &&
+      audioWithPitch.preservesPitch !== preservePitch
+    ) {
       audioWithPitch.preservesPitch = preservePitch;
     }
-    if (audioWithPitch.webkitPreservesPitch !== undefined) {
+    if (
+      audioWithPitch.webkitPreservesPitch !== undefined &&
+      audioWithPitch.webkitPreservesPitch !== preservePitch
+    ) {
       audioWithPitch.webkitPreservesPitch = preservePitch;
     }
   } catch {
     // Ignore speed errors
   }
+
+  const currentSrcUrl = useSoundStore.getState().src?.url;
+  const aiInstrumentalActive =
+    karaokeEnabled && isAiInstrumentalUrl(currentSrcUrl);
+  const useRealTimeKaraoke = karaokeEnabled && !aiInstrumentalActive;
 
   // Only attach Web Audio when an explicit DSP effect is active.
   // Keeping <audio> off Web Audio by default preserves Android's native hardware audio path
@@ -971,7 +999,7 @@ export const syncAudioElementDsp = () => {
     bassBoostDb > 0 ||
     loudnessBoostDb > 0 ||
     spatial8dEnabled ||
-    karaokeEnabled ||
+    useRealTimeKaraoke ||
     silenceTrimEnabled ||
     eqBands.some((gain) => Math.abs(gain) > 0.1);
 
@@ -1031,7 +1059,89 @@ export const syncAudioElementDsp = () => {
       let lfo: OscillatorNode | null = null;
       let lfoGain: GainNode | null = null;
 
-      let prevNode: AudioNode = source;
+      // Parallel Normal vs Band-Limited LR4 (180 Hz – 6 kHz) Center-Vocal Cancellation.
+      // Placed BEFORE Bass Boost / EQ / 8D Panner so stereo panning and EQ never break L-R symmetry.
+      const normalGain = ctx.createGain();
+      normalGain.gain.value = useRealTimeKaraoke ? 0 : 1;
+
+      const karaokeGain = ctx.createGain();
+      karaokeGain.gain.value = useRealTimeKaraoke ? 1 : 0;
+
+      const vocalStageOut = ctx.createGain();
+
+      if (typeof ctx.createBiquadFilter === 'function') {
+        const LR4_Q = Math.SQRT1_2;
+        const makeLr4 = (type: BiquadFilterType, freq: number) => {
+          const f1 = ctx.createBiquadFilter();
+          f1.type = type;
+          f1.frequency.value = freq;
+          f1.Q.value = LR4_Q;
+          const f2 = ctx.createBiquadFilter();
+          f2.type = type;
+          f2.frequency.value = freq;
+          f2.Q.value = LR4_Q;
+          f1.connect(f2);
+          return { input: f1, output: f2 };
+        };
+
+        // Low band (< 180 Hz): kick & bass preserved full-stereo, phase-matched at 6 kHz crossover
+        const low180 = makeLr4('lowpass', 180);
+        const lowAllpass = ctx.createBiquadFilter();
+        lowAllpass.type = 'allpass';
+        lowAllpass.frequency.value = 6000;
+        lowAllpass.Q.value = LR4_Q;
+
+        // Above 180 Hz split into Mid (180 Hz - 6 kHz) and High (> 6 kHz)
+        const high180 = makeLr4('highpass', 180);
+        const mid6k = makeLr4('lowpass', 6000);
+        const high6k = makeLr4('highpass', 6000);
+
+        // Center-vocal cancellation on the 180 Hz - 6 kHz vocal band only
+        const splitter = ctx.createChannelSplitter(2);
+        const invertR = ctx.createGain();
+        invertR.gain.value = -1;
+        const midDiffBus = ctx.createGain();
+        midDiffBus.gain.value = 0.78;
+        const karaokeBus = ctx.createGain();
+
+        source.connect(normalGain);
+        normalGain.connect(vocalStageOut);
+
+        source.connect(low180.input);
+        low180.output.connect(lowAllpass);
+        lowAllpass.connect(karaokeBus);
+
+        source.connect(high180.input);
+        high180.output.connect(mid6k.input);
+        high180.output.connect(high6k.input);
+
+        mid6k.output.connect(splitter);
+        splitter.connect(midDiffBus, 0);
+        splitter.connect(invertR, 1);
+        invertR.connect(midDiffBus);
+        midDiffBus.connect(karaokeBus);
+
+        high6k.output.connect(karaokeBus);
+        karaokeBus.connect(karaokeGain);
+        karaokeGain.connect(vocalStageOut);
+      } else {
+        const splitter = ctx.createChannelSplitter(2);
+        const invertR = ctx.createGain();
+        invertR.gain.value = -1;
+        const diffBus = ctx.createGain();
+        diffBus.gain.value = 0.85;
+
+        source.connect(normalGain);
+        source.connect(splitter);
+        splitter.connect(diffBus, 0);
+        splitter.connect(invertR, 1);
+        invertR.connect(diffBus);
+        diffBus.connect(karaokeGain);
+        normalGain.connect(vocalStageOut);
+        karaokeGain.connect(vocalStageOut);
+      }
+
+      let prevNode: AudioNode = vocalStageOut;
       prevNode.connect(bassFilter);
       prevNode = bassFilter;
       for (const f of eqFilters) {
@@ -1055,32 +1165,11 @@ export const syncAudioElementDsp = () => {
         prevNode = panner;
       }
 
-      // Parallel Normal vs Karaoke (L - R center-vocal cancellation)
-      const normalGain = ctx.createGain();
-      normalGain.gain.value = karaokeEnabled ? 0 : 1;
-
-      const karaokeGain = ctx.createGain();
-      karaokeGain.gain.value = karaokeEnabled ? 1 : 0;
-
-      const splitter = ctx.createChannelSplitter(2);
-      const invertR = ctx.createGain();
-      invertR.gain.value = -1;
-      const diffBus = ctx.createGain();
-      diffBus.gain.value = 0.85;
-
-      prevNode.connect(normalGain);
-      prevNode.connect(splitter);
-      splitter.connect(diffBus, 0);
-      splitter.connect(invertR, 1);
-      invertR.connect(diffBus);
-      diffBus.connect(karaokeGain);
-
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 128;
       analyser.smoothingTimeConstant = 0.78;
 
-      normalGain.connect(masterVolumeGain);
-      karaokeGain.connect(masterVolumeGain);
+      prevNode.connect(masterVolumeGain);
       masterVolumeGain.connect(analyser);
       analyser.connect(ctx.destination);
 
@@ -1139,12 +1228,12 @@ export const syncAudioElementDsp = () => {
       );
     }
     graph.normalGain.gain.setTargetAtTime(
-      karaokeEnabled ? 0 : 1,
+      useRealTimeKaraoke ? 0 : 1,
       graph.ctx.currentTime,
       0.06,
     );
     graph.karaokeGain.gain.setTargetAtTime(
-      karaokeEnabled ? 1 : 0,
+      useRealTimeKaraoke ? 1 : 0,
       graph.ctx.currentTime,
       0.06,
     );
@@ -1162,7 +1251,12 @@ export const syncAudioElementDsp = () => {
 };
 
 const syncMediaSessionMetadata = (track: Track) => {
-  if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+  if (
+    typeof navigator === 'undefined' ||
+    !('mediaSession' in navigator) ||
+    (typeof window !== 'undefined' &&
+      typeof window.NuclearAndroid?.updateMediaSession === 'function')
+  ) {
     return;
   }
   try {
@@ -1209,6 +1303,7 @@ export const initMobileEnhancements = () => {
 
   initAndroidMediaBridge();
   initP2pSync();
+  initKaraokeAi();
 
   if (typeof window !== 'undefined') {
     const resumeDspOnGesture = () => {
@@ -1367,18 +1462,14 @@ export const initMobileEnhancements = () => {
   let lastCrossfadeTrackId = '';
   let crossfadeModifiedVol = false;
   let lastSilenceSkipAt = 0;
-  let lastDspSrcUrl: string | null = useSoundStore.getState().src?.url ?? null;
+  let lastDspStatus = useSoundStore.getState().status;
 
   useSoundStore.subscribe((soundState) => {
-    const nextSrcUrl = soundState.src?.url ?? null;
-    if (!nextSrcUrl) {
-      lastDspSrcUrl = null;
-      disposeActiveDspGraph();
-    } else if (nextSrcUrl !== lastDspSrcUrl) {
-      lastDspSrcUrl = nextSrcUrl;
-      disposeActiveDspGraph();
-    } else {
-      syncAudioElementDsp();
+    if (soundState.status !== lastDspStatus) {
+      lastDspStatus = soundState.status;
+      if (soundState.src?.url) {
+        syncAudioElementDsp();
+      }
     }
 
     // If the resolved audio stream duration differs from metadata (e.g. album/video cut vs radio edit),
@@ -1556,20 +1647,51 @@ export const initMobileEnhancements = () => {
     }
   });
 
+  let prevDspSig: string | null = null;
+  let prevAmbientSig: string | null = null;
+  let prevShakeSig: string | null = null;
+  let prevOled: boolean | null = null;
+
   const syncSideEffects = (
     state: ReturnType<typeof useMobileEnhancementsStore.getState>,
   ) => {
-    syncAudioElementDsp();
-    syncAmbientSoundSpace(state.ambientSpace, state.ambientVolume);
-    try {
-      window.NuclearAndroid?.setShakeToSkip?.(
-        state.shakeToSkipEnabled,
-        state.shakeSensitivity,
-      );
-    } catch {
-      // ignore on desktop
+    const dspSig = [
+      state.playbackSpeed,
+      state.preservePitch,
+      state.bassBoostDb,
+      state.loudnessBoostDb,
+      ...state.eqBands,
+      state.spatial8dEnabled,
+      state.karaokeEnabled,
+      state.karaokeMode,
+      state.silenceTrimEnabled,
+    ].join('|');
+    if (dspSig !== prevDspSig) {
+      prevDspSig = dspSig;
+      syncAudioElementDsp();
     }
-    if (typeof document !== 'undefined') {
+
+    const ambientSig = `${state.ambientSpace}|${state.ambientVolume}`;
+    if (ambientSig !== prevAmbientSig) {
+      prevAmbientSig = ambientSig;
+      syncAmbientSoundSpace(state.ambientSpace, state.ambientVolume);
+    }
+
+    const shakeSig = `${state.shakeToSkipEnabled}|${state.shakeSensitivity}`;
+    if (shakeSig !== prevShakeSig) {
+      prevShakeSig = shakeSig;
+      try {
+        window.NuclearAndroid?.setShakeToSkip?.(
+          state.shakeToSkipEnabled,
+          state.shakeSensitivity,
+        );
+      } catch {
+        // ignore on desktop
+      }
+    }
+
+    if (typeof document !== 'undefined' && state.oledBlackMode !== prevOled) {
+      prevOled = state.oledBlackMode;
       if (state.oledBlackMode) {
         document.documentElement.setAttribute('data-oled', 'true');
       } else {

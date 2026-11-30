@@ -31,7 +31,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import { FC, useEffect, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { pickArtwork, type RepeatMode, type Track } from '@nuclearplayer/model';
@@ -44,7 +44,9 @@ import { useStreamVerification } from '../hooks/useStreamVerification';
 import { useTrackActions } from '../hooks/useTrackActions';
 import { haptic } from '../services/androidMediaBridge';
 import { spinForgottenGem } from '../services/endlessRadio';
+import { useKaraokeAiStore } from '../services/karaokeAi';
 import {
+  isAiInstrumentalUrl,
   shuffleRemainingQueue,
   useMobileEnhancementsStore,
 } from '../services/mobileEnhancements';
@@ -115,7 +117,9 @@ export const MobileAndroidShell: FC = () => {
   const goToId = useQueueStore((s) => s.goToId);
   const clearQueue = useQueueStore((s) => s.clearQueue);
 
-  const { status, seek: position, duration } = useSoundStore();
+  const { src, status, seek: position, duration } = useSoundStore();
+  const { stage: karaokeAiStage, percent: karaokeAiPercent } =
+    useKaraokeAiStore();
   const isPlaying = status === 'playing';
 
   const [shuffleEnabled, setShuffleEnabled] =
@@ -157,6 +161,7 @@ export const MobileAndroidShell: FC = () => {
     visualizerEnabled,
     floatingLyricsEnabled,
     karaokeEnabled,
+    karaokeMode,
     setNowPlayingOpen,
     setNowPlayingTab,
     cycleSleepTimer,
@@ -169,6 +174,7 @@ export const MobileAndroidShell: FC = () => {
     clearLoop,
     setTrackBookmark,
     setKaraokeEnabled,
+    setKaraokeMode,
   } = useMobileEnhancementsStore();
 
   const wrappedStats = useWrappedStatsStore();
@@ -192,6 +198,7 @@ export const MobileAndroidShell: FC = () => {
   >('offline');
   const [vinylMode, setVinylMode] = useState(false);
   const [heartBurstKey, setHeartBurstKey] = useState(0);
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
   const [sleepRemainingMin, setSleepRemainingMin] = useState<number | null>(
     null,
   );
@@ -200,6 +207,22 @@ export const MobileAndroidShell: FC = () => {
   const activeLyricRef = useRef<HTMLButtonElement | null>(null);
   const lastArtTapRef = useRef<number>(0);
   const autoSearchedStreamItemRef = useRef<string | null>(null);
+  const pendingScrubRef = useRef<number | null>(null);
+
+  const commitSeekScrub = useCallback(() => {
+    const target = pendingScrubRef.current;
+    if (target === null) {
+      return;
+    }
+    pendingScrubRef.current = null;
+    setScrubTime(null);
+    useSoundStore.getState().seekTo(target);
+  }, []);
+
+  useEffect(() => {
+    pendingScrubRef.current = null;
+    setScrubTime(null);
+  }, [currentItem?.id]);
 
   // Touch gesture state for Mini-Player & Full-Screen Sheet
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
@@ -1589,14 +1612,23 @@ export const MobileAndroidShell: FC = () => {
                     min={0}
                     max={duration > 0 ? duration : 100}
                     step={0.5}
-                    value={position}
-                    onChange={(e) =>
-                      useSoundStore.getState().seekTo(Number(e.target.value))
-                    }
+                    value={scrubTime ?? position}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      pendingScrubRef.current = val;
+                      setScrubTime(val);
+                    }}
+                    onPointerUp={commitSeekScrub}
+                    onPointerCancel={commitSeekScrub}
+                    onMouseUp={commitSeekScrub}
+                    onTouchEnd={commitSeekScrub}
+                    onTouchCancel={commitSeekScrub}
+                    onKeyUp={commitSeekScrub}
+                    onBlur={commitSeekScrub}
                     className="accent-primary h-1.5 w-full cursor-pointer rounded-lg"
                   />
                   <div className="flex justify-between font-mono text-[11px] opacity-75">
-                    <span>{formatSeconds(position)}</span>
+                    <span>{formatSeconds(scrubTime ?? position)}</span>
                     <span>{formatSeconds(duration)}</span>
                   </div>
 
@@ -1792,25 +1824,61 @@ export const MobileAndroidShell: FC = () => {
                 <span className="text-[11px] opacity-65">
                   Tap any line to seek
                 </span>
-                <button
-                  onClick={() => {
-                    haptic('medium');
-                    setKaraokeEnabled(!karaokeEnabled);
-                    toast.info(
-                      !karaokeEnabled
-                        ? '🎤 Karaoke Vocal Remover ON'
-                        : '🎤 Karaoke OFF',
-                    );
-                  }}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition active:scale-95 ${
-                    karaokeEnabled
-                      ? 'bg-primary text-primary-foreground shadow'
-                      : 'bg-black/25 opacity-85'
-                  }`}
-                >
-                  <MicVocal size={13} />
-                  <span>{karaokeEnabled ? 'Karaoke ON' : 'Karaoke Mode'}</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => {
+                      haptic('medium');
+                      const nextEnabled = !karaokeEnabled;
+                      setKaraokeEnabled(nextEnabled);
+                      toast.info(
+                        nextEnabled
+                          ? karaokeMode === 'ai'
+                            ? '✨ AI Karaoke ON (Instant DSP active while preparing)'
+                            : '🎤 Karaoke Vocal Remover ON'
+                          : '🎤 Karaoke OFF',
+                      );
+                    }}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold transition active:scale-95 ${
+                      karaokeEnabled
+                        ? 'bg-primary text-primary-foreground shadow'
+                        : 'bg-black/25 opacity-85'
+                    }`}
+                  >
+                    {karaokeEnabled &&
+                    karaokeMode === 'ai' &&
+                    !isAiInstrumentalUrl(src?.url) &&
+                    karaokeAiStage !== 'idle' &&
+                    karaokeAiStage !== 'error' ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <MicVocal size={13} />
+                    )}
+                    <span>
+                      {!karaokeEnabled
+                        ? 'Karaoke Mode'
+                        : isAiInstrumentalUrl(src?.url)
+                          ? '✨ AI Karaoke ON'
+                          : karaokeMode === 'ai' &&
+                              karaokeAiStage !== 'idle' &&
+                              karaokeAiStage !== 'error'
+                            ? `AI Karaoke ${karaokeAiPercent}%`
+                            : 'Karaoke ON'}
+                    </span>
+                  </button>
+                  {karaokeEnabled && (
+                    <button
+                      onClick={() => {
+                        haptic('light');
+                        setKaraokeMode(
+                          karaokeMode === 'ai' ? 'realtime' : 'ai',
+                        );
+                      }}
+                      className="rounded-full bg-black/30 px-2.5 py-1 text-[10px] font-extrabold opacity-90"
+                    >
+                      {karaokeMode === 'ai' ? 'AI' : 'DSP'}
+                    </button>
+                  )}
+                </div>
               </div>
               {lyricsLoading ? (
                 <div className="flex h-full flex-col items-center justify-center gap-2 opacity-75">

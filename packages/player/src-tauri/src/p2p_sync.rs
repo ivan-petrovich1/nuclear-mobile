@@ -143,10 +143,7 @@ async fn handle_handoff(
     Ok((StatusCode::OK, "{\"ok\":true}".to_string()))
 }
 
-async fn verify_pin(
-    state: &P2pSyncState,
-    headers: &HeaderMap,
-) -> Result<(), (StatusCode, String)> {
+async fn verify_pin(state: &P2pSyncState, headers: &HeaderMap) -> Result<(), (StatusCode, String)> {
     let provided_pin = headers
         .get("x-nuclear-pin")
         .and_then(|v| v.to_str().ok())
@@ -250,14 +247,16 @@ pub fn init_p2p_sync(app: AppHandle) {
     });
 
     let port = rx.recv().unwrap_or(0);
-    app.manage(P2pSyncState { port, app: app.clone(), inner });
+    app.manage(P2pSyncState {
+        port,
+        app: app.clone(),
+        inner,
+    });
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn p2p_sync_info(
-    state: tauri::State<'_, P2pSyncState>,
-) -> Result<P2pPeerInfo, String> {
+pub async fn p2p_sync_info(state: tauri::State<'_, P2pSyncState>) -> Result<P2pPeerInfo, String> {
     let inner = state.inner.read().await;
     Ok(P2pPeerInfo {
         ip: detect_lan_ip(),

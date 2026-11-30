@@ -1,5 +1,5 @@
 import type { FC, PropsWithChildren } from 'react';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 
 import { LoggerProvider, Sound, SoundError } from '@nuclearplayer/hifi';
 import type { TFunction } from '@nuclearplayer/i18n';
@@ -16,6 +16,7 @@ import { playbackManager } from '../services/playback';
 import { useQueueStore } from '../stores/queue/queueStore';
 import { useSoundStore } from '../stores/soundStore';
 import { errorMessage } from '../utils/errorMessage';
+import { isLinuxWebKitRuntime } from '../utils/runtime';
 
 const describePlaybackError = (error: Error, t: TFunction): string => {
   if (error instanceof SoundError) {
@@ -26,13 +27,34 @@ const describePlaybackError = (error: Error, t: TFunction): string => {
 
 export const SoundProvider: FC<PropsWithChildren> = ({ children }) => {
   const { t } = useTranslation('streaming');
-  const { src, status, seek } = useSoundStore();
+  const { src, status, seek, seekVersion, seekTarget, seekTargetUrl } =
+    useSoundStore();
   const [crossfadeMs] = useCoreSetting<number>('playback.crossfadeMs');
   const preload: HTMLAudioElement['preload'] = 'auto';
   const crossOrigin = '' as const;
   const [volume01] = useCoreSetting<number>('playback.volume');
   const [muted] = useCoreSetting<boolean>('playback.muted');
   const volumePercent = muted ? 0 : Math.round((volume01 ?? 1) * 100);
+  const remountOnSeek = isLinuxWebKitRuntime();
+  const soundKey = src
+    ? remountOnSeek
+      ? `${src.url}#${seekVersion}`
+      : src.url
+    : undefined;
+
+  const effectiveSrc = useMemo(() => {
+    if (!src) {
+      return null;
+    }
+    if (
+      remountOnSeek &&
+      seekTarget !== undefined &&
+      seekTargetUrl === src.url
+    ) {
+      return { ...src, startPositionSeconds: seekTarget };
+    }
+    return src;
+  }, [src, remountOnSeek, seekTarget, seekTargetUrl]);
 
   useEffect(() => {
     LoggerProvider.init(Logger.streaming);
@@ -45,13 +67,13 @@ export const SoundProvider: FC<PropsWithChildren> = ({ children }) => {
   }, [crossfadeMs]);
 
   useEffect(() => {
-    if (src?.url) {
+    if (soundKey) {
       syncAudioElementDsp();
     }
     return () => {
       disposeActiveDspGraph();
     };
-  }, [src?.url]);
+  }, [soundKey]);
 
   const handleTimeUpdate = useCallback(
     ({ position, duration }: { position: number; duration: number }) => {
@@ -86,12 +108,13 @@ export const SoundProvider: FC<PropsWithChildren> = ({ children }) => {
 
   return (
     <>
-      {src && (
+      {effectiveSrc && soundKey && (
         <Sound
-          key={src.url}
-          src={src}
+          key={soundKey}
+          src={effectiveSrc}
           status={status}
           seek={seek}
+          seekVersion={seekVersion}
           volume={volumePercent}
           preload={preload}
           crossOrigin={crossOrigin}

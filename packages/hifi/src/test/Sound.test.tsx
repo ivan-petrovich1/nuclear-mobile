@@ -256,4 +256,119 @@ describe('Sound', () => {
     playSpy.mockRestore();
     restore();
   });
+
+  it('does not rewrite audio.currentTime on passive position updates when seekVersion is unchanged', () => {
+    const { restore } = setupAudioContextMock();
+    const { rerender } = render(
+      <Sound src={httpSource} status="playing" seek={0} seekVersion={0} />,
+    );
+    const audio = document.querySelector('audio') as HTMLAudioElement;
+    let timeValue = 25;
+    const setTimeSpy = vi.fn((next: number) => {
+      timeValue = next;
+    });
+    Object.defineProperty(audio, 'currentTime', {
+      get: () => timeValue,
+      set: setTimeSpy,
+      configurable: true,
+    });
+
+    // Simulate MSE/playback lagging 2 seconds behind reported seek prop without seekVersion bump
+    rerender(
+      <Sound src={httpSource} status="playing" seek={20} seekVersion={0} />,
+    );
+    expect(setTimeSpy).not.toHaveBeenCalled();
+
+    // Explicit seek bumps seekVersion and writes audio.currentTime once
+    rerender(
+      <Sound src={httpSource} status="playing" seek={60} seekVersion={1} />,
+    );
+    expect(setTimeSpy).toHaveBeenCalledTimes(1);
+    expect(setTimeSpy).toHaveBeenCalledWith(60);
+
+    // Seeking twice to the same timestamp still works when seekVersion increments again
+    timeValue = 75;
+    rerender(
+      <Sound src={httpSource} status="playing" seek={60} seekVersion={2} />,
+    );
+    expect(setTimeSpy).toHaveBeenCalledTimes(2);
+    expect(setTimeSpy).toHaveBeenLastCalledWith(60);
+
+    restore();
+  });
+
+  it('ignores timeupdate events while the audio element is actively seeking', () => {
+    const { restore } = setupAudioContextMock();
+    const onTimeUpdate = vi.fn();
+    render(
+      <Sound
+        src={httpSource}
+        status="playing"
+        seek={0}
+        seekVersion={0}
+        onTimeUpdate={onTimeUpdate}
+      />,
+    );
+    const audio = document.querySelector('audio') as HTMLAudioElement;
+    Object.defineProperty(audio, 'seeking', {
+      value: true,
+      configurable: true,
+    });
+    Object.defineProperty(audio, 'currentTime', {
+      value: 12,
+      configurable: true,
+    });
+
+    act(() => {
+      audio.dispatchEvent(new Event('timeupdate'));
+    });
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+
+    Object.defineProperty(audio, 'seeking', {
+      value: false,
+      configurable: true,
+    });
+    act(() => {
+      audio.dispatchEvent(new Event('timeupdate'));
+    });
+    expect(onTimeUpdate).toHaveBeenCalledTimes(1);
+    expect(onTimeUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ position: 12 }),
+    );
+
+    restore();
+  });
+
+  it('ignores initial timeupdate at 0 until startPositionSeconds is applied on loadedmetadata', () => {
+    const { restore } = setupAudioContextMock();
+    const onTimeUpdate = vi.fn();
+    render(
+      <Sound
+        src={{ url: '/a.mp3', protocol: 'http', startPositionSeconds: 45 }}
+        status="playing"
+        onTimeUpdate={onTimeUpdate}
+      />,
+    );
+    const audio = document.querySelector('audio') as HTMLAudioElement;
+
+    act(() => {
+      audio.dispatchEvent(new Event('timeupdate'));
+    });
+    expect(onTimeUpdate).not.toHaveBeenCalled();
+
+    act(() => {
+      audio.dispatchEvent(new Event('loadedmetadata'));
+    });
+    expect(audio.currentTime).toBe(45);
+
+    act(() => {
+      audio.dispatchEvent(new Event('timeupdate'));
+    });
+    expect(onTimeUpdate).toHaveBeenCalledTimes(1);
+    expect(onTimeUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ position: 45 }),
+    );
+
+    restore();
+  });
 });

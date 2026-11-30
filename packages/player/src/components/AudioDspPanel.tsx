@@ -4,12 +4,15 @@ import { toast } from 'sonner';
 
 import { useCoreSetting } from '../hooks/useCoreSetting';
 import { haptic } from '../services/androidMediaBridge';
+import { isTauriRuntime, useKaraokeAiStore } from '../services/karaokeAi';
 import {
   EQ_LABELS,
   EQ_PRESETS,
+  isAiInstrumentalUrl,
   useMobileEnhancementsStore,
 } from '../services/mobileEnhancements';
 import type { AmbientSpace } from '../services/soundSpaces';
+import { useSoundStore } from '../stores/soundStore';
 
 type AudioDspPanelProps = {
   showMobileOnlyControls?: boolean;
@@ -56,10 +59,30 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
     setShakeSensitivity,
     setVisualizerEnabled,
     setKaraokeEnabled,
+    karaokeMode,
+    karaokeAiModel,
+    setKaraokeMode,
+    setKaraokeAiModel,
     setCrossfadeSeconds,
     setSilenceTrimEnabled,
     setEndlessRadioEnabled,
   } = useMobileEnhancementsStore();
+
+  const srcUrl = useSoundStore((s) => s.src?.url);
+  const {
+    stage: aiStage,
+    percent: aiPercent,
+    message: aiMessage,
+    status: aiStatus,
+    clearCache: clearAiCache,
+  } = useKaraokeAiStore();
+  const isAiActive = karaokeEnabled && isAiInstrumentalUrl(srcUrl);
+  const isAiBusy =
+    aiStage === 'downloading_runtime' ||
+    aiStage === 'downloading_model' ||
+    aiStage === 'decoding' ||
+    aiStage === 'separating' ||
+    aiStage === 'writing';
 
   return (
     <div className="space-y-4">
@@ -344,17 +367,143 @@ export const AudioDspPanel: FC<AudioDspPanelProps> = ({
             }}
           />
         </label>
-        <label className="flex items-center justify-between">
-          <span>🎤 Karaoke Mode (Live Vocal Remover)</span>
-          <input
-            type="checkbox"
-            checked={karaokeEnabled}
-            onChange={(e) => {
-              haptic('light');
-              setKaraokeEnabled(e.target.checked);
-            }}
-          />
-        </label>
+        <div className="space-y-2 rounded-lg bg-black/25 p-2.5">
+          <label className="flex items-center justify-between">
+            <span>🎤 Karaoke Vocal Remover</span>
+            <input
+              type="checkbox"
+              checked={karaokeEnabled}
+              onChange={(e) => {
+                haptic('light');
+                setKaraokeEnabled(e.target.checked);
+              }}
+            />
+          </label>
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="opacity-75">Engine:</span>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  setKaraokeMode('ai');
+                }}
+                className={`rounded px-2 py-0.5 font-bold ${
+                  karaokeMode === 'ai'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-black/30 opacity-75'
+                }`}
+              >
+                ✨ AI Studio
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  haptic('light');
+                  setKaraokeMode('realtime');
+                }}
+                className={`rounded px-2 py-0.5 font-bold ${
+                  karaokeMode === 'realtime'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-black/30 opacity-75'
+                }`}
+              >
+                ⚡ Instant DSP
+              </button>
+            </div>
+          </div>
+          {karaokeMode === 'ai' && (
+            <div className="space-y-1.5 border-t border-white/10 pt-1.5 text-[11px]">
+              {!isTauriRuntime() ? (
+                <div className="opacity-70">
+                  AI Studio separation requires the native app — Instant LR4 DSP
+                  is active.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="opacity-75">AI Model:</span>
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic('light');
+                          setKaraokeAiModel('hq');
+                        }}
+                        className={`rounded px-2 py-0.5 font-bold ${
+                          karaokeAiModel === 'hq'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-black/30 opacity-75'
+                        }`}
+                      >
+                        HQ (~67 MB)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          haptic('light');
+                          setKaraokeAiModel('fast');
+                        }}
+                        className={`rounded px-2 py-0.5 font-bold ${
+                          karaokeAiModel === 'fast'
+                            ? 'bg-primary text-primary-foreground'
+                            : 'bg-black/30 opacity-75'
+                        }`}
+                      >
+                        Fast (~53 MB)
+                      </button>
+                    </div>
+                  </div>
+                  {isAiBusy && (
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] opacity-85">
+                        <span className="truncate pr-2">
+                          {aiMessage || 'Preparing AI Studio...'}
+                        </span>
+                        <span className="font-mono">{aiPercent}%</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/40">
+                        <div
+                          className="bg-primary h-full transition-all"
+                          style={{ width: `${Math.max(4, aiPercent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2 text-[10px] opacity-75">
+                    <span>
+                      {isAiActive
+                        ? '✅ Studio instrumental active'
+                        : karaokeEnabled
+                          ? aiStage === 'error'
+                            ? '⚠ Using Instant LR4 DSP fallback'
+                            : '⚡ Instant LR4 DSP active until AI finishes'
+                          : aiStatus?.runtimeInstalled
+                            ? 'AI engine ready on demand'
+                            : 'First use downloads ORT (~15 MB) + model'}
+                    </span>
+                    {aiStatus && aiStatus.cacheCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void clearAiCache().then((bytes) => {
+                            toast.info(
+                              `Cleared ${(bytes / (1024 * 1024)).toFixed(1)} MB of AI Karaoke cache`,
+                            );
+                          });
+                        }}
+                        className="shrink-0 rounded bg-black/35 px-2 py-0.5 font-semibold hover:bg-black/50"
+                      >
+                        Clear Cache ({aiStatus.cacheCount} ·{' '}
+                        {(aiStatus.cacheBytes / (1024 * 1024)).toFixed(0)} MB)
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
         <div className="flex items-center justify-between">
           <span>🎚 DJ Auto-Crossfade</span>
           <div className="flex gap-1 text-[11px]">

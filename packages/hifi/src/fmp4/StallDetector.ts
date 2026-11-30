@@ -61,7 +61,12 @@ export class StallDetector {
     audio: HTMLAudioElement,
     buffered: TimeRanges,
   ): boolean {
-    if (audio.paused || audio.playbackRate === 0 || buffered.length === 0) {
+    if (
+      audio.seeking ||
+      audio.paused ||
+      audio.playbackRate === 0 ||
+      buffered.length === 0
+    ) {
       return false;
     }
 

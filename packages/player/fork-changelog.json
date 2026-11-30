@@ -1,5 +1,16 @@
 [
   {
+    "date": "2026-11-30T08:25",
+    "description": "v1.1.3 - Fixed some bugs",
+    "type": "fix",
+    "author": "ivan",
+    "contributors": ["ivan"],
+    "tags": [
+      { "label": "v1.1.3", "color": "purple" },
+      { "label": "All Ports", "color": "green" }
+    ]
+  },
+  {
     "date": "2026-11-28T14:30",
     "description": "v1.1.2 - Fixed Linux PipeWire/WirePlumber silent playback with moving timer on track switches (removed audio.muted=true on <Sound> teardown, added state.restore-props=false to PULSE_PROP while keeping sink routing, remounted <Sound key={src.url}> and cleanly disconnected Web Audio DSP graphs per track); added Offline Download active card in Switch Audio Stream and 8s per-provider stream search timeout; added Dashboard Grid/Carousel shelf toggle, custom seed artists, and improved multi-seed personalized discovery.",
     "type": "fix",

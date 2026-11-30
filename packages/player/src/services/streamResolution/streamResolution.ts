@@ -89,7 +89,10 @@ export class StreamResolution {
               ],
             };
           }
-          updateItemState(item.id, { status: 'success', track: nextTrack });
+          if (nextTrack !== item.track) {
+            updateItemState(item.id, { track: nextTrack });
+          }
+          updateItemState(item.id, { status: 'success' });
           this.activeItemId = null;
           playbackManager.startTrack(
             { ...item, track: nextTrack },

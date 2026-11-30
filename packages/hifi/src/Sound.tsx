@@ -28,6 +28,7 @@ export const Sound: React.FC<SoundProps> = ({
   src,
   status,
   seek,
+  seekVersion,
   volume,
   preload = 'auto',
   crossOrigin = '',
@@ -40,12 +41,38 @@ export const Sound: React.FC<SoundProps> = ({
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const isMountedRef = useRef(true);
+  const startKey = `${src.url}:${src.startPositionSeconds ?? ''}`;
+  const prevStartKeyRef = useRef(startKey);
+  const hasStartPosition =
+    src.startPositionSeconds !== undefined &&
+    Number.isFinite(src.startPositionSeconds) &&
+    src.startPositionSeconds > 0;
+  const pendingStartPositionRef = useRef(hasStartPosition);
+  if (prevStartKeyRef.current !== startKey) {
+    prevStartKeyRef.current = startKey;
+    pendingStartPositionRef.current = hasStartPosition;
+  }
 
-  useAudioSeek(audioRef, seek);
-  useStartPosition(audioRef, src);
+  const handleStartPositionApplied = useCallback(() => {
+    pendingStartPositionRef.current = false;
+  }, []);
+
+  const shouldIgnoreTimeUpdate = useCallback(
+    () => pendingStartPositionRef.current,
+    [],
+  );
+
+  useAudioSeek(audioRef, seek, seekVersion);
+  useStartPosition(audioRef, src, handleStartPositionApplied);
   useAudioLoader(audioRef, src);
   useHlsSource(audioRef, src);
-  useMseSource(audioRef, src, onError, onSourceInvalid);
+  useMseSource(
+    audioRef,
+    src,
+    onError,
+    onSourceInvalid,
+    handleStartPositionApplied,
+  );
   usePlaybackStatus(audioRef, status, src.url, onError);
 
   useEffect(() => {
@@ -89,6 +116,7 @@ export const Sound: React.FC<SoundProps> = ({
   const { handleTimeUpdate, handleError } = useAudioEvents({
     onTimeUpdate,
     onError,
+    shouldIgnoreTimeUpdate,
   });
 
   return (

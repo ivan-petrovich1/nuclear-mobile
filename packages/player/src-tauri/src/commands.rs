@@ -198,7 +198,9 @@ pub async fn download_file(url: String, dest_path: PathBuf) -> Result<(), String
                             match client.get(url).header(RANGE, &range_hdr).send().await {
                                 Ok(resp) => {
                                     let st = resp.status();
-                                    if st == StatusCode::RANGE_NOT_SATISFIABLE && total_len.is_none() {
+                                    if st == StatusCode::RANGE_NOT_SATISFIABLE
+                                        && total_len.is_none()
+                                    {
                                         reached_eof = true;
                                         break;
                                     }
@@ -374,7 +376,10 @@ pub async fn self_update_appimage(app: tauri::AppHandle, url: String) -> Result<
                 return Err("Downloaded file is not a valid ELF AppImage".into());
             }
             if total_bytes <= 1_000_000 {
-                return Err(format!("Downloaded AppImage unexpectedly small ({total_bytes} bytes)").into());
+                return Err(format!(
+                    "Downloaded AppImage unexpectedly small ({total_bytes} bytes)"
+                )
+                .into());
             }
 
             fs::set_permissions(&tmp_path, fs::Permissions::from_mode(0o755))?;
@@ -535,7 +540,10 @@ pub async fn self_update_windows(app: tauri::AppHandle, url: String) -> Result<b
                 return Err("Downloaded file is not a valid Windows executable".into());
             }
             if total_bytes <= 1_000_000 {
-                return Err(format!("Downloaded installer unexpectedly small ({total_bytes} bytes)").into());
+                return Err(format!(
+                    "Downloaded installer unexpectedly small ({total_bytes} bytes)"
+                )
+                .into());
             }
 
             let _ = fs::remove_file(&setup_path);
@@ -612,10 +620,10 @@ pub async fn self_update_macos(app: tauri::AppHandle, url: String) -> Result<boo
             drop(file);
 
             if total_bytes <= 1_000_000 {
-                return Err(
-                    format!("Downloaded macOS image unexpectedly small ({total_bytes} bytes)")
-                        .into(),
-                );
+                return Err(format!(
+                    "Downloaded macOS image unexpectedly small ({total_bytes} bytes)"
+                )
+                .into());
             }
 
             let _ = fs::remove_file(&dmg_path);

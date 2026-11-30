@@ -226,7 +226,11 @@ fn collect_renderers<'a>(
 async fn get_visitor_data(client: &reqwest::Client) -> String {
     VISITOR_DATA
         .get_or_init(|| async {
-            if let Ok(resp) = client.get("https://www.youtube.com/sw.js_data").send().await {
+            if let Ok(resp) = client
+                .get("https://www.youtube.com/sw.js_data")
+                .send()
+                .await
+            {
                 if let Ok(text) = resp.text().await {
                     let clean = text.trim_start_matches(")]}'").trim_start();
                     if let Ok(json) = serde_json::from_str::<serde_json::Value>(clean) {
@@ -1029,10 +1033,7 @@ not json
                 creators: Some(vec!["Performer 1".into(), "Performer 2".into()]),
                 ..empty_json()
             };
-            assert_eq!(
-                normalize_artists(&json),
-                vec!["Performer 1", "Performer 2"]
-            );
+            assert_eq!(normalize_artists(&json), vec!["Performer 1", "Performer 2"]);
         }
 
         #[test]
@@ -1060,10 +1061,7 @@ not json
                 album_artist: Some("Ignored".into()),
                 ..empty_json()
             };
-            assert_eq!(
-                normalize_album_artists(&json),
-                vec!["Group A", "Group B"]
-            );
+            assert_eq!(normalize_album_artists(&json), vec!["Group A", "Group B"]);
         }
 
         #[test]

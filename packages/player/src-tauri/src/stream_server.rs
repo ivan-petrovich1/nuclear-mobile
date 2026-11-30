@@ -15,10 +15,11 @@ const PORT_START: u16 = 9100;
 const PORT_END: u16 = 9109;
 
 const USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
-const IOS_USER_AGENT: &str = "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)";
+const IOS_USER_AGENT: &str =
+    "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)";
 const SAFARI_USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15";
 
-fn user_agent_for_url(url: &str) -> &'static str {
+pub(crate) fn user_agent_for_url(url: &str) -> &'static str {
     if url.contains("googlevideo.com") {
         if url.contains("c=IOS") {
             return IOS_USER_AGENT;
@@ -86,6 +87,7 @@ fn error_response(status: StatusCode, message: String) -> Response<Body> {
 struct ServerContext {
     client: Arc<Client>,
     downloads_dir: std::path::PathBuf,
+    karaoke_dir: std::path::PathBuf,
 }
 
 async fn proxy_stream(
@@ -158,14 +160,31 @@ async fn options_handler() -> Response<Body> {
     response
 }
 
-async fn serve_local_file(
-    State(ctx): State<ServerContext>,
-    Path(filename): Path<String>,
-    headers: HeaderMap,
+fn audio_content_type(filename: &str) -> &'static str {
+    let lower = filename.to_ascii_lowercase();
+    if lower.ends_with(".wav") {
+        "audio/wav"
+    } else if lower.ends_with(".webm") {
+        "audio/webm"
+    } else if lower.ends_with(".mp3") {
+        "audio/mpeg"
+    } else if lower.ends_with(".ogg") {
+        "audio/ogg"
+    } else if lower.ends_with(".flac") {
+        "audio/flac"
+    } else {
+        "audio/mp4"
+    }
+}
+
+async fn serve_dir_file(
+    base_dir: &std::path::Path,
+    filename: &str,
+    headers: &HeaderMap,
 ) -> Response<Body> {
     use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
-    let safe_name = std::path::Path::new(&filename)
+    let safe_name = std::path::Path::new(filename)
         .file_name()
         .and_then(|s| s.to_str())
         .unwrap_or("");
@@ -173,7 +192,7 @@ async fn serve_local_file(
         return error_response(StatusCode::BAD_REQUEST, "Invalid filename".to_string());
     }
 
-    let file_path = ctx.downloads_dir.join(safe_name);
+    let file_path = base_dir.join(safe_name);
     let mut file = match tokio::fs::File::open(&file_path).await {
         Ok(f) => f,
         Err(_) => return error_response(StatusCode::NOT_FOUND, "File not found".to_string()),
@@ -181,20 +200,19 @@ async fn serve_local_file(
 
     let meta = match file.metadata().await {
         Ok(m) => m,
-        Err(_) => return error_response(StatusCode::INTERNAL_SERVER_ERROR, "Metadata error".to_string()),
+        Err(_) => {
+            return error_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Metadata error".to_string(),
+            )
+        }
     };
     let total_len = meta.len();
     if total_len == 0 {
         return error_response(StatusCode::NOT_FOUND, "Empty file".to_string());
     }
 
-    let content_type = if safe_name.ends_with(".webm") {
-        "audio/webm"
-    } else if safe_name.ends_with(".mp3") {
-        "audio/mpeg"
-    } else {
-        "audio/mp4"
-    };
+    let content_type = audio_content_type(safe_name);
 
     if let Some(range_hdr) = headers.get(header::RANGE).and_then(|h| h.to_str().ok()) {
         if let Some(range_spec) = range_hdr.strip_prefix("bytes=") {
@@ -206,7 +224,13 @@ async fn serve_local_file(
                 .min(total_len.saturating_sub(1));
             let end = parts
                 .next()
-                .and_then(|s| if s.is_empty() { None } else { s.parse::<u64>().ok() })
+                .and_then(|s| {
+                    if s.is_empty() {
+                        None
+                    } else {
+                        s.parse::<u64>().ok()
+                    }
+                })
                 .unwrap_or(total_len - 1)
                 .min(total_len - 1);
 
@@ -249,6 +273,22 @@ async fn serve_local_file(
     resp
 }
 
+async fn serve_local_file(
+    State(ctx): State<ServerContext>,
+    Path(filename): Path<String>,
+    headers: HeaderMap,
+) -> Response<Body> {
+    serve_dir_file(&ctx.downloads_dir, &filename, &headers).await
+}
+
+async fn serve_karaoke_file(
+    State(ctx): State<ServerContext>,
+    Path(filename): Path<String>,
+    headers: HeaderMap,
+) -> Response<Body> {
+    serve_dir_file(&ctx.karaoke_dir, &filename, &headers).await
+}
+
 async fn start_server(ctx: ServerContext, ready: oneshot::Sender<Result<u16, String>>) {
     let cancellation_token = CancellationToken::new();
 
@@ -260,6 +300,10 @@ async fn start_server(ctx: ServerContext, ready: oneshot::Sender<Result<u16, Str
         .route(
             "/local/{filename}",
             get(serve_local_file).options(options_handler),
+        )
+        .route(
+            "/karaoke/{filename}",
+            get(serve_karaoke_file).options(options_handler),
         )
         .with_state(ctx);
 
@@ -296,18 +340,21 @@ pub fn init_stream_server(app_handle: AppHandle) {
             .expect("Failed to create HTTP client for stream server"),
     );
 
-    let downloads_dir = app_handle
+    let data_dir = app_handle
         .path()
         .app_data_dir()
-        .unwrap_or_else(|_| std::path::PathBuf::from("/tmp"))
-        .join("downloads");
+        .unwrap_or_else(|_| std::path::PathBuf::from("/tmp"));
+    let downloads_dir = data_dir.join("downloads");
+    let karaoke_dir = data_dir.join("karaoke_cache");
     let _ = std::fs::create_dir_all(&downloads_dir);
+    let _ = std::fs::create_dir_all(&karaoke_dir);
 
     let (ready_tx, ready_rx) = oneshot::channel();
     tauri::async_runtime::spawn(start_server(
         ServerContext {
             client,
             downloads_dir,
+            karaoke_dir,
         },
         ready_tx,
     ));
@@ -346,7 +393,9 @@ mod tests {
             IOS_USER_AGENT
         );
         assert_eq!(
-            user_agent_for_url("https://rr1---sn.googlevideo.com/videoplayback?c=VISIONOS&itag=140"),
+            user_agent_for_url(
+                "https://rr1---sn.googlevideo.com/videoplayback?c=VISIONOS&itag=140"
+            ),
             SAFARI_USER_AGENT
         );
         assert_eq!(
@@ -363,5 +412,30 @@ mod tests {
             user_agent_for_url("https://example.com/audio.mp3?c=IOS"),
             USER_AGENT
         );
+    }
+
+    #[tokio::test]
+    async fn serves_karaoke_wav_with_range_headers() {
+        let dir = tempfile::tempdir().unwrap();
+        let file_path = dir.path().join("track_inst.wav");
+        let payload = b"RIFF0123456789WAVEfmt ";
+        std::fs::write(&file_path, payload).unwrap();
+
+        let mut headers = HeaderMap::new();
+        headers.insert(header::RANGE, "bytes=4-11".parse().unwrap());
+        let resp = serve_dir_file(dir.path(), "track_inst.wav", &headers).await;
+        assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            resp.headers().get(header::CONTENT_TYPE).unwrap(),
+            "audio/wav"
+        );
+        assert_eq!(
+            resp.headers().get(header::CONTENT_RANGE).unwrap(),
+            "bytes 4-11/22"
+        );
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"01234567");
     }
 }
