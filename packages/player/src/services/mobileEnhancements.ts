@@ -639,7 +639,7 @@ const queryLrcLib = async (url: string): Promise<LrcLibResult[] | null> => {
     return null;
   }
   const resp = await httpHost.fetch(url, {
-    headers: { 'User-Agent': 'NuclearPlayer/1.1.3' },
+    headers: { 'User-Agent': 'NuclearPlayer/1.1.4' },
   });
   if (resp.status === 429 || resp.status >= 500) {
     const retryRaw =

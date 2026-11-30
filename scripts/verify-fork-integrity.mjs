@@ -250,8 +250,8 @@ checkNotContains(
 );
 checkContains(
   'packages/player/src/views/Dashboard/components/PersonalizedDashboard.tsx',
-  '<div className="relative aspect-square w-full">',
-  'Bug #1 fix: Similar Artists wrapper does not clip play button',
+  'onPlay={() => void handlePlaySimilarArtist(artist)}',
+  'Bug #1 fix: Similar Artists Card wires unclipped play button',
 );
 checkContains(
   'packages/player/src/services/personalizedFeed.ts',

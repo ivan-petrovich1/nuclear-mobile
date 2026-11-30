@@ -989,37 +989,118 @@ exports[`App > should render snapshot 1`] = `
                   style="scrollbar-width: none;"
                 >
                   <div
-                    class="mb-6 space-y-5"
+                    class="flex w-full flex-col gap-6 pb-8"
                   >
                     <div
-                      class="border-border rounded-2xl border p-4 shadow-sm"
-                      style="background: linear-gradient(135deg, #7c3aed33 0%, var(--muted) 85%);"
+                      class="border-border flex w-full rounded-md border-(length:--border-width) p-4 surface-background text-foreground shadow-shadow h-auto flex-col gap-3"
                     >
                       <div
-                        class="flex flex-wrap items-center justify-between gap-2"
+                        class="flex flex-wrap items-start justify-between gap-4"
                       >
-                        <div>
-                          <h2
-                            class="text-lg font-extrabold"
+                        <div
+                          class="flex min-w-0 flex-col gap-1"
+                        >
+                          <div
+                            class="flex items-center gap-2 text-lg font-bold"
                           >
-                            Good Evening 🌆
-                          </h2>
-                          <p
-                            class="text-xs opacity-75"
+                            <svg
+                              aria-hidden="true"
+                              class="lucide lucide-moon"
+                              fill="none"
+                              height="18"
+                              stroke="currentColor"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              viewBox="0 0 24 24"
+                              width="18"
+                              xmlns="http://www.w3.org/2000/svg"
+                            >
+                              <path
+                                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+                              />
+                            </svg>
+                            <span>
+                              Good Evening
+                            </span>
+                          </div>
+                          <div
+                            class="flex flex-wrap items-center gap-2 text-xs opacity-70"
                           >
-                            🎧 
-                            <strong>
+                            <svg
+                              aria-hidden="true"
+                              class="lucide lucide-headphones"
+                              fill="none"
+                              height="13"
+                              stroke="currentColor"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              stroke-width="2"
+                              viewBox="0 0 24 24"
+                              width="13"
+                              xmlns="http://www.w3.org/2000/svg"
+                            >
+                              <path
+                                d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+                              />
+                            </svg>
+                            <span
+                              class="font-bold"
+                            >
                               Fresh Ears
-                            </strong>
-                             • 0 min listened
-                          </p>
+                            </span>
+                            <span>
+                              Play a few tracks to unlock your listening vibe
+                            </span>
+                          </div>
+                        </div>
+                        <div
+                          class="flex flex-wrap items-center gap-2"
+                        >
+                          <div
+                            class="border-border bg-background shadow-shadow flex items-center gap-2 rounded-md border-(length:--border-width) px-2 py-1"
+                          >
+                            <span
+                              class="shrink-0"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                class="lucide lucide-headphones"
+                                fill="none"
+                                height="14"
+                                stroke="currentColor"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                viewBox="0 0 24 24"
+                                width="14"
+                                xmlns="http://www.w3.org/2000/svg"
+                              >
+                                <path
+                                  d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"
+                                />
+                              </svg>
+                            </span>
+                            <span
+                              class="font-heading text-lg font-extrabold"
+                            >
+                              0
+                            </span>
+                            <span
+                              class="text-foreground/60 text-xs font-bold tracking-wide uppercase"
+                            >
+                              min
+                            </span>
+                          </div>
                         </div>
                       </div>
                       <div
-                        class="mt-3 flex flex-wrap gap-2 text-xs font-bold"
+                        class="flex flex-wrap items-center gap-2"
                       >
                         <button
-                          class="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 shadow transition active:scale-95"
+                          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3 gap-2"
+                          data-headlessui-state=""
+                          type="button"
                         >
                           <svg
                             aria-hidden="true"
@@ -1058,10 +1139,14 @@ exports[`App > should render snapshot 1`] = `
                               d="M18 9h.01"
                             />
                           </svg>
-                           Forgotten Gem
+                          <span>
+                            Forgotten Gem
+                          </span>
                         </button>
                         <button
-                          class="border-border inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95 bg-background/70"
+                          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-background border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3 gap-2"
+                          data-headlessui-state=""
+                          type="button"
                         >
                           <svg
                             aria-hidden="true"
@@ -1094,16 +1179,19 @@ exports[`App > should render snapshot 1`] = `
                               r="2"
                             />
                           </svg>
-                           Endless Radio OFF
+                          <span>
+                            Endless Radio OFF
+                          </span>
                         </button>
                         <button
-                          class="border-border bg-background/70 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95"
+                          class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-background border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3 gap-2"
+                          data-headlessui-state=""
                           title="Switch between Responsive Grid (Show all) and Arrow Carousel"
                           type="button"
                         >
                           <svg
                             aria-hidden="true"
-                            class="lucide lucide-layout-grid"
+                            class="lucide lucide-layers"
                             fill="none"
                             height="13"
                             stroke="currentColor"
@@ -1114,137 +1202,147 @@ exports[`App > should render snapshot 1`] = `
                             width="13"
                             xmlns="http://www.w3.org/2000/svg"
                           >
-                            <rect
-                              height="7"
-                              rx="1"
-                              width="7"
-                              x="3"
-                              y="3"
+                            <path
+                              d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"
                             />
-                            <rect
-                              height="7"
-                              rx="1"
-                              width="7"
-                              x="14"
-                              y="3"
+                            <path
+                              d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"
                             />
-                            <rect
-                              height="7"
-                              rx="1"
-                              width="7"
-                              x="14"
-                              y="14"
-                            />
-                            <rect
-                              height="7"
-                              rx="1"
-                              width="7"
-                              x="3"
-                              y="14"
+                            <path
+                              d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"
                             />
                           </svg>
-                           Shelf: Grid
+                          <span>
+                            Shelf: Grid
+                          </span>
                         </button>
                       </div>
                     </div>
                     <div
-                      class="border-border bg-muted/40 flex flex-col items-center justify-center gap-3 rounded-2xl border p-8 text-center"
+                      class="flex flex-col items-center justify-center text-center gap-4 p-8"
                       data-testid="personalized-empty-state"
                     >
-                      <svg
-                        aria-hidden="true"
-                        class="lucide lucide-music2 lucide-music-2 opacity-50"
-                        fill="none"
-                        height="36"
-                        stroke="currentColor"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        viewBox="0 0 24 24"
-                        width="36"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <circle
-                          cx="8"
-                          cy="18"
-                          r="4"
-                        />
-                        <path
-                          d="M12 18V2l7 4"
-                        />
-                      </svg>
                       <div
-                        class="space-y-1"
+                        class="text-foreground"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          class="lucide lucide-music2 lucide-music-2"
+                          fill="none"
+                          height="32"
+                          stroke="currentColor"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          viewBox="0 0 24 24"
+                          width="32"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <circle
+                            cx="8"
+                            cy="18"
+                            r="4"
+                          />
+                          <path
+                            d="M12 18V2l7 4"
+                          />
+                        </svg>
+                      </div>
+                      <div
+                        class="flex flex-col gap-1"
                       >
                         <h3
-                          class="text-base font-extrabold"
+                          class="text-foreground text-lg font-bold"
                         >
                           Start listening to build your feed
                         </h3>
                         <p
-                          class="max-w-md text-xs opacity-70"
+                          class="text-foreground text-sm opacity-60"
                         >
                           Play a few songs, favorite tracks, import a playlist, or enter favorite artists below to build your feed right away.
                         </p>
                       </div>
-                      <form
-                        class="mt-1 flex w-full max-w-md flex-wrap justify-center gap-2"
-                      >
-                        <input
-                          class="border-border bg-background/70 min-w-[210px] flex-1 rounded-full border px-3 py-1.5 text-xs outline-none"
-                          placeholder="Enter artists (e.g. Duster, Current Joys, Kino)"
-                          type="text"
-                          value=""
-                        />
-                        <button
-                          class="bg-primary text-primary-foreground inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold shadow transition active:scale-95"
-                          type="submit"
+                      <div>
+                        <div
+                          class="flex flex-col items-center gap-3"
                         >
-                          <svg
-                            aria-hidden="true"
-                            class="lucide lucide-sparkles"
-                            fill="none"
-                            height="13"
-                            stroke="currentColor"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            stroke-width="2"
-                            viewBox="0 0 24 24"
-                            width="13"
-                            xmlns="http://www.w3.org/2000/svg"
+                          <form
+                            class="flex flex-wrap items-center justify-center gap-2"
                           >
-                            <path
-                              d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
-                            />
-                            <path
-                              d="M20 2v4"
-                            />
-                            <path
-                              d="M22 4h-4"
-                            />
-                            <circle
-                              cx="4"
-                              cy="20"
-                              r="2"
-                            />
-                          </svg>
-                           Build Feed
-                        </button>
-                      </form>
-                      <div
-                        class="mt-1 flex flex-wrap justify-center gap-2 text-xs font-bold"
-                      >
-                        <button
-                          class="bg-primary text-primary-foreground rounded-full px-4 py-2 shadow transition active:scale-95"
-                          data-testid="personalized-empty-search"
-                        >
-                          Search Music
-                        </button>
-                        <button
-                          class="border-border bg-background/70 rounded-full border px-4 py-2 transition active:scale-95"
-                        >
-                          Playlists
-                        </button>
+                            <div
+                              class="w-64 max-w-full"
+                            >
+                              <div
+                                class="flex w-full flex-col gap-2"
+                              >
+                                <input
+                                  class="border-border focus-visible:ring-ring focus-visible:ring-offset-muted w-full px-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none surface-background text-foreground placeholder:text-foreground/60 h-9 text-sm rounded-md border-(length:--border-width)"
+                                  data-headlessui-state=""
+                                  id="input-:r3:"
+                                  placeholder="Enter artists (e.g. Duster, Current Joys, Kino)"
+                                  type="text"
+                                  value=""
+                                />
+                              </div>
+                            </div>
+                            <button
+                              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-primary border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3 gap-2"
+                              data-headlessui-state=""
+                              type="submit"
+                            >
+                              <svg
+                                aria-hidden="true"
+                                class="lucide lucide-sparkles"
+                                fill="none"
+                                height="13"
+                                stroke="currentColor"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                viewBox="0 0 24 24"
+                                width="13"
+                                xmlns="http://www.w3.org/2000/svg"
+                              >
+                                <path
+                                  d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"
+                                />
+                                <path
+                                  d="M20 2v4"
+                                />
+                                <path
+                                  d="M22 4h-4"
+                                />
+                                <circle
+                                  cx="4"
+                                  cy="20"
+                                  r="2"
+                                />
+                              </svg>
+                              <span>
+                                Build Feed
+                              </span>
+                            </button>
+                          </form>
+                          <div
+                            class="flex flex-wrap justify-center gap-2"
+                          >
+                            <button
+                              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-background border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3"
+                              data-headlessui-state=""
+                              data-testid="personalized-empty-search"
+                              type="button"
+                            >
+                              Search Music
+                            </button>
+                            <button
+                              class="inline-flex cursor-pointer items-center rounded-md whitespace-nowrap transition-all outline-none disabled:cursor-not-allowed disabled:opacity-50 surface-background border-border shadow-shadow hover:translate-x-shadow-x hover:translate-y-shadow-y border-(length:--border-width) hover:shadow-none h-9 px-3"
+                              data-headlessui-state=""
+                              type="button"
+                            >
+                              Playlists
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1847,13 +1945,13 @@ exports[`App > should render snapshot 1`] = `
                       </div>
                     </div>
                     <input
-                      aria-labelledby=":r3:-label"
+                      aria-labelledby=":r5:-label"
                       aria-valuemax="100"
                       aria-valuemin="0"
                       aria-valuenow="100"
                       aria-valuetext="100"
                       class="absolute inset-0 z-[1] h-6 w-full appearance-none opacity-0 cursor-pointer"
-                      id=":r3:"
+                      id=":r5:"
                       max="100"
                       min="0"
                       step="1"

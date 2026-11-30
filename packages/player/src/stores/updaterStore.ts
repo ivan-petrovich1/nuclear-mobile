@@ -11,7 +11,7 @@ import { errorMessage } from '../utils/errorMessage';
 import { reportError } from '../utils/logging';
 import { getSetting } from './settingsStore';
 
-export const CURRENT_RELEASE_VERSION = '1.1.3';
+export const CURRENT_RELEASE_VERSION = '1.1.4';
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/ivan-petrovich1/nuclear-mobile/releases/latest';
 

@@ -1,22 +1,24 @@
 import { useNavigate } from '@tanstack/react-router';
 import {
+  ArrowRight,
   Bookmark,
   ChevronLeft,
   ChevronRight,
   Dices,
-  Disc,
   Flame,
+  Headphones,
   Heart,
-  LayoutGrid,
-  ListMusic,
+  Layers,
   Loader2,
+  Moon,
   Music2,
   Play,
   Plus,
   Radio,
   RefreshCw,
   Sparkles,
-  User,
+  Sun,
+  Sunset,
 } from 'lucide-react';
 import {
   FC,
@@ -36,6 +38,18 @@ import {
   type PlaylistIndexNode,
   type Track,
 } from '@nuclearplayer/model';
+import {
+  Badge,
+  Box,
+  Button,
+  Card,
+  CardGrid,
+  EmptyState,
+  Input,
+  Mosaic,
+  Popover,
+  StatChip,
+} from '@nuclearplayer/ui';
 
 import { haptic } from '../../../services/androidMediaBridge';
 import { spinForgottenGem } from '../../../services/endlessRadio';
@@ -64,17 +78,30 @@ import { useFavoritesStore } from '../../../stores/favoritesStore';
 import { usePlaylistStore } from '../../../stores/playlistStore';
 import { useQueueStore } from '../../../stores/queue/queueStore';
 
-const greetingForHour = (hour: number) => {
+const greetingForHour = (hour: number): { text: string; icon: ReactNode } => {
   if (hour >= 0 && hour < 5) {
-    return 'Late Night Session 🌙';
+    return { text: 'Late Night Session', icon: <Moon size={18} /> };
   }
   if (hour >= 5 && hour < 12) {
-    return 'Good Morning 🌅';
+    return { text: 'Good Morning', icon: <Sunset size={18} /> };
   }
   if (hour >= 12 && hour < 18) {
-    return 'Good Afternoon ☀️';
+    return { text: 'Good Afternoon', icon: <Sun size={18} /> };
   }
-  return 'Good Evening 🌆';
+  return { text: 'Good Evening', icon: <Moon size={18} /> };
+};
+
+const personaIcon = (title: string): ReactNode => {
+  if (title.includes('Dreamer') || title.includes('Owl')) {
+    return <Moon size={13} />;
+  }
+  if (title.includes('Bird')) {
+    return <Sunset size={13} />;
+  }
+  if (title.includes('Cruiser')) {
+    return <Sun size={13} />;
+  }
+  return <Headphones size={13} />;
 };
 
 const flattenPlaylists = (nodes: PlaylistIndexNode[]): PlaylistIndexEntry[] => {
@@ -96,37 +123,39 @@ type JumpBackItem = {
   coverUrl?: string;
 };
 
+// Matches @nuclearplayer/ui CardGrid (minmax(10rem, 1fr), gap-4 = 16px, pr-2 = 8px)
 const computeGridCols = (
   width: number,
-  minCardWidth: number,
-  gap = 10,
+  minCardWidth = 160,
+  gap = 16,
 ): number => {
   if (!Number.isFinite(width) || width <= 0) {
     return 5;
   }
-  return Math.max(2, Math.floor((width + gap) / (minCardWidth + gap)));
+  const usable = Math.max(0, width - 8);
+  return Math.max(2, Math.floor((usable + gap) / (minCardWidth + gap)));
 };
 
 type ShelfSectionProps<T> = {
   shelfKey: string;
   titleText: string;
+  subtitleText?: string;
   avatarUrl?: string;
   items: T[];
-  wide?: boolean;
   layoutMode: DashboardShelfLayout;
   containerWidth: number;
   expanded: boolean;
   onToggleExpand: (shelfKey: string) => void;
   headerExtras?: ReactNode;
-  renderCard: (item: T, cardSizeClass: string) => ReactNode;
+  renderCard: (item: T, isCarousel: boolean) => ReactNode;
 };
 
 function ShelfSection<T>({
   shelfKey,
   titleText,
+  subtitleText,
   avatarUrl,
   items,
-  wide = false,
   layoutMode,
   containerWidth,
   expanded,
@@ -170,66 +199,62 @@ function ShelfSection<T>({
     row.scrollBy({ left: dir * step, behavior: 'smooth' });
   }, []);
 
-  const minCardWidth = wide ? 164 : 150;
-  const rowLimit = computeGridCols(containerWidth, minCardWidth);
+  const rowLimit = computeGridCols(containerWidth, 160, 16);
   const canExpand = layoutMode === 'grid' && items.length > rowLimit;
   const visibleItems =
     canExpand && !expanded ? items.slice(0, rowLimit) : items;
 
-  const cardSizeClass =
-    layoutMode === 'carousel'
-      ? wide
-        ? 'w-[164px] shrink-0'
-        : 'w-[150px] shrink-0'
-      : 'w-full min-w-0';
-
   return (
-    <section className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+    <section className="flex w-full flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           {avatarUrl && (
             <img
               src={avatarUrl}
               alt=""
-              className="size-6 shrink-0 rounded-full object-cover"
+              className="size-7 shrink-0 rounded-full object-cover"
             />
           )}
-          <h3 className="truncate text-sm font-extrabold">{titleText}</h3>
+          <div className="min-w-0">
+            <h2 className="truncate text-xl font-bold">{titleText}</h2>
+            {subtitleText && (
+              <p className="truncate text-xs opacity-60">{subtitleText}</p>
+            )}
+          </div>
         </div>
+
         {(headerExtras || canExpand || layoutMode === 'carousel') && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {headerExtras}
             {canExpand && (
-              <button
-                type="button"
+              <Button
+                variant="tertiary"
+                size="xs"
                 onClick={() => onToggleExpand(shelfKey)}
-                className="text-xs font-bold opacity-70 transition hover:opacity-100"
               >
                 {expanded ? 'Show less' : `Show all (${items.length})`}
-              </button>
+              </Button>
             )}
             {layoutMode === 'carousel' && (
-              <div className="inline-flex items-center gap-1">
-                <button
-                  type="button"
-                  title="Previous"
-                  aria-label={`Scroll ${titleText} left`}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="noShadow"
+                  size="icon-sm"
                   disabled={!canLeft}
+                  aria-label={`Scroll ${titleText} left`}
                   onClick={() => scrollStep(-1)}
-                  className="border-border bg-background/70 hover:bg-muted inline-flex size-7 items-center justify-center rounded-full border transition active:scale-95 disabled:cursor-default disabled:opacity-35"
                 >
-                  <ChevronLeft size={15} />
-                </button>
-                <button
-                  type="button"
-                  title="Next"
-                  aria-label={`Scroll ${titleText} right`}
+                  <ChevronLeft size={16} />
+                </Button>
+                <Button
+                  variant="noShadow"
+                  size="icon-sm"
                   disabled={!canRight}
+                  aria-label={`Scroll ${titleText} right`}
                   onClick={() => scrollStep(1)}
-                  className="border-border bg-background/70 hover:bg-muted inline-flex size-7 items-center justify-center rounded-full border transition active:scale-95 disabled:cursor-default disabled:opacity-35"
                 >
-                  <ChevronRight size={15} />
-                </button>
+                  <ChevronRight size={16} />
+                </Button>
               </div>
             )}
           </div>
@@ -240,20 +265,15 @@ function ShelfSection<T>({
         <div
           ref={rowRef}
           onScroll={updateArrows}
-          className="flex gap-2.5 overflow-x-auto [scroll-behavior:smooth] pb-0.5 [&::-webkit-scrollbar]:hidden"
+          className="flex gap-4 overflow-x-auto pb-4"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {items.map((item) => renderCard(item, cardSizeClass))}
+          {items.map((item) => renderCard(item, true))}
         </div>
       ) : (
-        <div
-          className="grid w-full gap-2.5"
-          style={{
-            gridTemplateColumns: `repeat(auto-fill, minmax(${minCardWidth}px, 1fr))`,
-          }}
-        >
-          {visibleItems.map((item) => renderCard(item, cardSizeClass))}
-        </div>
+        <CardGrid>
+          {visibleItems.map((item) => renderCard(item, false))}
+        </CardGrid>
       )}
     </section>
   );
@@ -280,7 +300,6 @@ export const PersonalizedDashboard: FC = () => {
     loaded: favsLoaded,
     loadFromDisk,
   } = useFavoritesStore();
-  const dominantColor = useMobileEnhancementsStore((s) => s.dominantColor);
   const endlessRadioEnabled = useMobileEnhancementsStore(
     (s) => s.endlessRadioEnabled,
   );
@@ -329,8 +348,7 @@ export const PersonalizedDashboard: FC = () => {
       setContainerWidth((prev) => {
         if (
           prev === 0 ||
-          computeGridCols(prev, 150) !== computeGridCols(next, 150) ||
-          computeGridCols(prev, 164) !== computeGridCols(next, 164)
+          computeGridCols(prev, 160, 16) !== computeGridCols(next, 160, 16)
         ) {
           return next;
         }
@@ -456,6 +474,8 @@ export const PersonalizedDashboard: FC = () => {
 
   const currentHour =
     import.meta.env.MODE === 'test' ? 20 : new Date().getHours();
+  const greeting = greetingForHour(currentHour);
+  const seedCount = feed?.seedArtists.length ?? 0;
 
   const playTrackNow = (track: Track) => {
     haptic('medium');
@@ -493,22 +513,20 @@ export const PersonalizedDashboard: FC = () => {
     toast.success(`Queued ${tracks.length} tracks from ${label}`);
   };
 
-  const playStatTrack = (t: JumpBackItem) => {
-    playTrackNow({
-      title: t.title,
-      artists: [
-        {
-          name: t.artist,
-          roles: [],
-          source: { provider: 'personalized', id: t.artist },
-        },
-      ],
-      artwork: t.coverUrl
-        ? { items: [{ url: t.coverUrl, purpose: 'thumbnail' }] }
-        : undefined,
-      source: { provider: 'personalized', id: t.key },
-    });
-  };
+  const makeStatTrack = (t: JumpBackItem): Track => ({
+    title: t.title,
+    artists: [
+      {
+        name: t.artist,
+        roles: [],
+        source: { provider: 'personalized', id: t.artist },
+      },
+    ],
+    artwork: t.coverUrl
+      ? { items: [{ url: t.coverUrl, purpose: 'thumbnail' }] }
+      : undefined,
+    source: { provider: 'personalized', id: t.key },
+  });
 
   const shuffleFavorites = () => {
     haptic('medium');
@@ -522,7 +540,7 @@ export const PersonalizedDashboard: FC = () => {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     playbackManager.playTracks(shuffled);
-    toast.success(`❤️ Shuffling ${favoriteTracks.length} favorite tracks`);
+    toast.success(`Shuffling ${favoriteTracks.length} favorite tracks`);
   };
 
   const handleOpenAlbum = async (album: PersonalizedAlbumCard) => {
@@ -561,335 +579,336 @@ export const PersonalizedDashboard: FC = () => {
   };
 
   return (
-    <div ref={containerRef} className="mb-6 space-y-5">
+    <div ref={containerRef} className="flex w-full flex-col gap-6 pb-8">
       {/* Personalized Greeting + Vibe Banner */}
-      <div
-        className="border-border rounded-2xl border p-4 shadow-sm"
-        style={{
-          background: `linear-gradient(135deg, ${dominantColor}33 0%, var(--muted) 85%)`,
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-extrabold">
-              {greetingForHour(currentHour)}
-            </h2>
-            <p className="text-xs opacity-75">
-              {persona.emoji} <strong>{persona.title}</strong> • {minutes} min
-              listened
-              {streak > 0 ? ` • ${streak}d streak` : ''}
-            </p>
+      <Box variant="secondary" className="h-auto flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center gap-2 text-lg font-bold">
+              {greeting.icon}
+              <span>{greeting.text}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs opacity-70">
+              {personaIcon(persona.title)}
+              <span className="font-bold">{persona.title}</span>
+              <span>{persona.subtitle}</span>
+            </div>
           </div>
-          {streak > 0 && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-extrabold text-amber-400">
-              <Flame size={13} /> {streak}d
-            </span>
-          )}
+
+          <div className="flex flex-wrap items-center gap-2">
+            <StatChip
+              value={minutes}
+              label="min"
+              icon={<Headphones size={14} />}
+            />
+            {streak > 0 && (
+              <StatChip
+                value={`${streak}d`}
+                label="streak"
+                icon={<Flame size={14} />}
+              />
+            )}
+            {seedCount > 0 && (
+              <StatChip
+                value={seedCount}
+                label="seeds"
+                icon={<Sparkles size={14} />}
+              />
+            )}
+          </div>
         </div>
 
-        {/* Quick Personalized Actions */}
-        <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
-          <button
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="default"
+            size="sm"
+            className="gap-2"
             onClick={() => {
               haptic('heavy');
               void spinForgottenGem();
             }}
-            className="bg-primary text-primary-foreground inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 shadow transition active:scale-95"
           >
-            <Dices size={14} /> Forgotten Gem
-          </button>
+            <Dices size={14} />
+            <span>Forgotten Gem</span>
+          </Button>
           {favoriteTracks.length > 0 && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              className="gap-2"
               onClick={shuffleFavorites}
-              className="border-border bg-background/70 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95"
             >
-              <Heart size={13} className="text-rose-500" fill="currentColor" />{' '}
-              Shuffle Favorites ({favoriteTracks.length})
-            </button>
+              <Heart size={13} fill="currentColor" />
+              <span>Shuffle Favorites ({favoriteTracks.length})</span>
+            </Button>
           )}
-          <button
+          <Button
+            variant={endlessRadioEnabled ? 'default' : 'secondary'}
+            size="sm"
+            className="gap-2"
             onClick={() => {
               haptic('light');
               setEndlessRadioEnabled(!endlessRadioEnabled);
               toast.info(
                 !endlessRadioEnabled
-                  ? '📻 Endless Vibe Radio ON'
-                  : '📻 Endless Vibe Radio OFF',
+                  ? 'Endless Vibe Radio ON'
+                  : 'Endless Vibe Radio OFF',
               );
             }}
-            className={`border-border inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95 ${
-              endlessRadioEnabled
-                ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-400'
-                : 'bg-background/70'
-            }`}
           >
-            <Radio size={13} /> Endless Radio{' '}
-            {endlessRadioEnabled ? 'ON' : 'OFF'}
-          </button>
+            <Radio size={13} />
+            <span>Endless Radio {endlessRadioEnabled ? 'ON' : 'OFF'}</span>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="gap-2"
+            title="Switch between Responsive Grid (Show all) and Arrow Carousel"
+            onClick={() => {
+              haptic('light');
+              setShelfLayout(shelfLayout === 'grid' ? 'carousel' : 'grid');
+            }}
+          >
+            <Layers size={13} />
+            <span>
+              {shelfLayout === 'grid' ? 'Shelf: Grid' : 'Shelf: Arrows'}
+            </span>
+          </Button>
           {hasSeeds && (
-            <button
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={feedLoading}
+              className="gap-2"
               onClick={() => {
                 haptic('light');
                 void refreshFeed(true);
               }}
-              disabled={feedLoading}
-              className="border-border bg-background/70 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95 disabled:opacity-60"
             >
-              <RefreshCw
-                size={13}
-                className={feedLoading ? 'animate-spin' : ''}
-              />
-              Refresh Feed
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              haptic('light');
-              const next = shelfLayout === 'grid' ? 'carousel' : 'grid';
-              setShelfLayout(next);
-            }}
-            title="Switch between Responsive Grid (Show all) and Arrow Carousel"
-            className="border-border bg-background/70 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 transition active:scale-95"
-          >
-            {shelfLayout === 'grid' ? (
-              <>
-                <LayoutGrid size={13} /> Shelf: Grid
-              </>
-            ) : (
-              <>
-                <ChevronRight size={13} /> Shelf: Arrows
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {feedLoading && !feed && (
-        <div className="border-border bg-muted/40 rounded-xl border p-4 text-xs font-semibold opacity-75">
-          Building recommendations from your listening history...
-        </div>
-      )}
-
-      {!hasSeeds && !feedLoading && (
-        <div
-          data-testid="personalized-empty-state"
-          className="border-border bg-muted/40 flex flex-col items-center justify-center gap-3 rounded-2xl border p-8 text-center"
-        >
-          <Music2 size={36} className="opacity-50" />
-          <div className="space-y-1">
-            <h3 className="text-base font-extrabold">
-              Start listening to build your feed
-            </h3>
-            <p className="max-w-md text-xs opacity-70">
-              Play a few songs, favorite tracks, import a playlist, or enter
-              favorite artists below to build your feed right away.
-            </p>
-          </div>
-          <form
-            onSubmit={handleSeedSubmit}
-            className="mt-1 flex w-full max-w-md flex-wrap justify-center gap-2"
-          >
-            <input
-              type="text"
-              value={seedInput}
-              onChange={(e) => setSeedInput(e.target.value)}
-              placeholder="Enter artists (e.g. Duster, Current Joys, Kino)"
-              className="border-border bg-background/70 min-w-[210px] flex-1 rounded-full border px-3 py-1.5 text-xs outline-none"
-            />
-            <button
-              type="submit"
-              className="bg-primary text-primary-foreground inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold shadow transition active:scale-95"
-            >
-              <Sparkles size={13} /> Build Feed
-            </button>
-          </form>
-          <div className="mt-1 flex flex-wrap justify-center gap-2 text-xs font-bold">
-            <button
-              data-testid="personalized-empty-search"
-              onClick={() => {
-                haptic('light');
-                void navigate({ to: '/search' });
-              }}
-              className="bg-primary text-primary-foreground rounded-full px-4 py-2 shadow transition active:scale-95"
-            >
-              Search Music
-            </button>
-            <button
-              onClick={() => {
-                haptic('light');
-                void navigate({ to: '/playlists' });
-              }}
-              className="border-border bg-background/70 rounded-full border px-4 py-2 transition active:scale-95"
-            >
-              Playlists
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Recommended Tracks For You */}
-      {feed && feed.recommendedTracks.length > 0 && (
-        <section className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-extrabold">Recommended for You</h3>
-              {feed.seedArtists.length > 0 && (
-                <p className="text-[11px] opacity-65">
-                  Based on {feed.seedArtists.slice(0, 3).join(', ')}
-                </p>
+              {feedLoading ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <RefreshCw size={13} />
               )}
+              <span>{feedLoading ? 'Refreshing...' : 'Refresh Feed'}</span>
+            </Button>
+          )}
+        </div>
+
+        {feed && feed.seedArtists.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold opacity-60">Seeds:</span>
+            {feed.seedArtists.slice(0, 6).map((artist) => (
+              <Button
+                key={artist}
+                variant="tertiary"
+                size="xs"
+                onClick={() => {
+                  haptic('light');
+                  void navigate({ to: '/search', search: { q: artist } });
+                }}
+              >
+                {artist}
+              </Button>
+            ))}
+          </div>
+        )}
+      </Box>
+
+      {/* Initial Loading Skeleton */}
+      {feedLoading && !feed && <CardGrid.Skeleton count={8} />}
+
+      {/* Cold-Start Empty State */}
+      {!hasSeeds && !feedLoading && (
+        <EmptyState
+          data-testid="personalized-empty-state"
+          icon={<Music2 size={32} />}
+          title="Start listening to build your feed"
+          description="Play a few songs, favorite tracks, import a playlist, or enter favorite artists below to build your feed right away."
+          action={
+            <div className="flex flex-col items-center gap-3">
+              <form
+                onSubmit={handleSeedSubmit}
+                className="flex flex-wrap items-center justify-center gap-2"
+              >
+                <div className="w-64 max-w-full">
+                  <Input
+                    size="sm"
+                    tone="secondary"
+                    value={seedInput}
+                    onChange={(e) => setSeedInput(e.target.value)}
+                    placeholder="Enter artists (e.g. Duster, Current Joys, Kino)"
+                  />
+                </div>
+                <Button type="submit" size="sm" className="gap-2">
+                  <Sparkles size={13} />
+                  <span>Build Feed</span>
+                </Button>
+              </form>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button
+                  data-testid="personalized-empty-search"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    haptic('light');
+                    void navigate({ to: '/search' });
+                  }}
+                >
+                  Search Music
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    haptic('light');
+                    void navigate({ to: '/playlists' });
+                  }}
+                >
+                  Playlists
+                </Button>
+              </div>
             </div>
-            <div className="flex items-center gap-1.5 text-xs font-bold">
-              <button
+          }
+        />
+      )}
+
+      {/* Recommended for You */}
+      {feed && feed.recommendedTracks.length > 0 && (
+        <ShelfSection
+          shelfKey="recommended-tracks"
+          titleText="Recommended for You"
+          subtitleText={
+            feed.seedArtists.length > 0
+              ? `Based on ${feed.seedArtists.slice(0, 3).join(', ')}`
+              : undefined
+          }
+          items={feed.recommendedTracks}
+          layoutMode={shelfLayout}
+          containerWidth={containerWidth}
+          expanded={Boolean(expandedShelves['recommended-tracks'])}
+          onToggleExpand={toggleShelfExpanded}
+          headerExtras={
+            <>
+              <Button
+                variant="default"
+                size="xs"
+                className="gap-1"
                 onClick={() =>
                   playTrackList(
                     feed.recommendedTracks.map((item) => item.track),
                     'Recommended Mix',
                   )
                 }
-                className="bg-primary text-primary-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 transition active:scale-95"
               >
-                <Play size={12} fill="currentColor" /> Play Mix
-              </button>
-              <button
+                <Play size={12} fill="currentColor" />
+                <span>Play Mix</span>
+              </Button>
+              <Button
+                variant="secondary"
+                size="xs"
+                className="gap-1"
                 onClick={() =>
                   queueTrackList(
                     feed.recommendedTracks.map((item) => item.track),
                     'Recommended Mix',
                   )
                 }
-                className="border-border bg-muted/70 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 transition active:scale-95"
               >
-                <Plus size={12} /> Queue All
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {feed.recommendedTracks.map((item) => {
-              const coverUrl =
-                pickArtwork(item.track.artwork, 'thumbnail', 180)?.url ??
-                pickArtwork(item.track.album?.artwork, 'thumbnail', 180)?.url;
-              const artistLabel =
-                item.track.artists?.map((a) => a.name).join(', ') ||
-                'Unknown Artist';
-
-              return (
-                <div
-                  key={`${item.track.source.provider}-${item.track.source.id}`}
-                  className="border-border bg-muted/70 flex items-center gap-2 overflow-hidden rounded-xl border p-2 transition"
-                >
-                  <button
-                    onClick={() => playTrackNow(item.track)}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left active:scale-95"
-                  >
-                    <div className="bg-background relative size-11 shrink-0 overflow-hidden rounded-lg">
-                      {coverUrl ? (
-                        <img
-                          src={coverUrl}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center opacity-50">
-                          <Music2 size={16} />
-                        </div>
-                      )}
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/25 text-white opacity-0 transition hover:opacity-100">
-                        <Play size={14} fill="currentColor" />
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold">
-                        {item.track.title}
-                      </div>
-                      <div className="truncate text-[10px] opacity-75">
-                        {artistLabel}
-                      </div>
-                      <div className="truncate text-[9px] opacity-55">
-                        {item.reason}
-                      </div>
-                    </div>
-                  </button>
-                  <button
+                <Plus size={12} />
+                <span>Queue All</span>
+              </Button>
+            </>
+          }
+          renderCard={(item, isCarousel) => {
+            const coverUrl =
+              pickArtwork(item.track.artwork, 'cover', 300)?.url ??
+              pickArtwork(item.track.artwork, 'thumbnail', 180)?.url ??
+              pickArtwork(item.track.album?.artwork, 'cover', 300)?.url ??
+              pickArtwork(item.track.album?.artwork, 'thumbnail', 180)?.url;
+            const artistLabel =
+              item.track.artists?.map((a) => a.name).join(', ') ||
+              'Unknown Artist';
+            return (
+              <Card
+                key={`${item.track.source.provider}-${item.track.source.id}`}
+                className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+                src={coverUrl}
+                title={item.track.title}
+                subtitle={`${artistLabel} - ${item.reason}`}
+                onClick={() => playTrackNow(item.track)}
+                onPlay={() => playTrackNow(item.track)}
+                labels={{ play: 'Play', menu: 'Track actions' }}
+                menuItems={
+                  <Popover.Item
+                    icon={<Plus size={14} />}
                     onClick={() => queueSingleTrack(item.track)}
-                    title="Add to queue"
-                    aria-label={`Add ${item.track.title} to queue`}
-                    className="hover:bg-background/80 flex size-7 shrink-0 items-center justify-center rounded-full opacity-75 transition hover:opacity-100 active:scale-90"
                   >
-                    <Plus size={14} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                    Add to Queue
+                  </Popover.Item>
+                }
+              />
+            );
+          }}
+        />
       )}
 
-      {/* "Because You Listen to <Artist>" Shelves */}
-      {feed &&
-        feed.artistShelves.map((shelf) => (
-          <ShelfSection
-            key={shelf.seedArtist}
-            shelfKey={`shelf:${shelf.seedArtist}`}
-            titleText={`Because You Listen to ${shelf.seedArtist}`}
-            avatarUrl={shelf.seedImageUrl}
-            items={shelf.tracks}
-            layoutMode={shelfLayout}
-            containerWidth={containerWidth}
-            expanded={Boolean(expandedShelves[`shelf:${shelf.seedArtist}`])}
-            onToggleExpand={toggleShelfExpanded}
-            headerExtras={
-              <button
-                onClick={() =>
-                  playTrackList(shelf.tracks, `${shelf.seedArtist} Radio`)
+      {/* Because You Listen to <Artist> */}
+      {feed?.artistShelves.map((shelf) => (
+        <ShelfSection
+          key={shelf.seedArtist}
+          shelfKey={`shelf:${shelf.seedArtist}`}
+          titleText={`Because You Listen to ${shelf.seedArtist}`}
+          avatarUrl={shelf.seedImageUrl}
+          items={shelf.tracks}
+          layoutMode={shelfLayout}
+          containerWidth={containerWidth}
+          expanded={Boolean(expandedShelves[`shelf:${shelf.seedArtist}`])}
+          onToggleExpand={toggleShelfExpanded}
+          headerExtras={
+            <Button
+              variant="secondary"
+              size="xs"
+              className="gap-1"
+              onClick={() =>
+                playTrackList(shelf.tracks, `${shelf.seedArtist} Radio`)
+              }
+            >
+              <Play size={12} fill="currentColor" />
+              <span>Play Radio</span>
+            </Button>
+          }
+          renderCard={(track, isCarousel) => {
+            const coverUrl =
+              pickArtwork(track.artwork, 'cover', 300)?.url ??
+              pickArtwork(track.artwork, 'thumbnail', 180)?.url ??
+              pickArtwork(track.album?.artwork, 'cover', 300)?.url ??
+              pickArtwork(track.album?.artwork, 'thumbnail', 180)?.url;
+            const artistLabel =
+              track.artists?.map((a) => a.name).join(', ') || 'Unknown Artist';
+            return (
+              <Card
+                key={`${shelf.seedArtist}-${track.source.id}`}
+                className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+                src={coverUrl}
+                title={track.title}
+                subtitle={artistLabel}
+                onClick={() => playTrackNow(track)}
+                onPlay={() => playTrackNow(track)}
+                labels={{ play: 'Play', menu: 'Track actions' }}
+                menuItems={
+                  <Popover.Item
+                    icon={<Plus size={14} />}
+                    onClick={() => queueSingleTrack(track)}
+                  >
+                    Add to Queue
+                  </Popover.Item>
                 }
-                className="border-border bg-muted/70 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold transition active:scale-95"
-              >
-                <Play size={11} fill="currentColor" /> Play Radio
-              </button>
-            }
-            renderCard={(track, cardSizeClass) => {
-              const coverUrl =
-                pickArtwork(track.artwork, 'thumbnail', 180)?.url ??
-                pickArtwork(track.album?.artwork, 'thumbnail', 180)?.url;
-              const artistLabel =
-                track.artists?.map((a) => a.name).join(', ') || '';
-
-              return (
-                <button
-                  key={`${shelf.seedArtist}-${track.source.id}`}
-                  onClick={() => playTrackNow(track)}
-                  className={`border-border bg-muted/70 flex flex-col gap-1.5 rounded-xl border p-2.5 text-left transition active:scale-95 ${cardSizeClass}`}
-                >
-                  <div className="bg-background relative aspect-square w-full overflow-hidden rounded-lg">
-                    {coverUrl ? (
-                      <img
-                        src={coverUrl}
-                        alt=""
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex size-full items-center justify-center opacity-40">
-                        <Music2 size={26} />
-                      </div>
-                    )}
-                    <div className="absolute right-1.5 bottom-1.5 flex size-7 items-center justify-center rounded-full bg-black/70 text-white">
-                      <Play size={12} fill="currentColor" />
-                    </div>
-                  </div>
-                  <div className="truncate text-xs font-bold">
-                    {track.title}
-                  </div>
-                  <div className="truncate text-[10px] opacity-70">
-                    {artistLabel}
-                  </div>
-                </button>
-              );
-            }}
-          />
-        ))}
+              />
+            );
+          }}
+        />
+      ))}
 
       {/* Similar Artists */}
       {feed && feed.similarArtists.length > 0 && (
@@ -901,14 +920,26 @@ export const PersonalizedDashboard: FC = () => {
           containerWidth={containerWidth}
           expanded={Boolean(expandedShelves['similar-artists'])}
           onToggleExpand={toggleShelfExpanded}
-          renderCard={(artist, cardSizeClass) => (
-            <div
+          renderCard={(artist, isCarousel) => (
+            <Card
               key={artist.id}
-              className={`border-border bg-muted/70 flex flex-col gap-1.5 rounded-xl border p-2.5 text-left ${cardSizeClass}`}
-            >
-              <div className="relative aspect-square w-full">
-                <button
-                  type="button"
+              className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+              src={artist.imageUrl}
+              title={artist.name}
+              subtitle={artist.reason}
+              isLoading={playingArtistId === artist.id}
+              onClick={() => {
+                haptic('light');
+                void navigate({ to: '/search', search: { q: artist.name } });
+              }}
+              onPlay={() => void handlePlaySimilarArtist(artist)}
+              labels={{
+                play: `Play ${artist.name}`,
+                menu: 'Artist actions',
+              }}
+              menuItems={
+                <Popover.Item
+                  icon={<ArrowRight size={14} />}
                   onClick={() => {
                     haptic('light');
                     void navigate({
@@ -916,59 +947,16 @@ export const PersonalizedDashboard: FC = () => {
                       search: { q: artist.name },
                     });
                   }}
-                  className="bg-background block size-full cursor-pointer overflow-hidden rounded-full"
-                  aria-label={`Search ${artist.name}`}
                 >
-                  {artist.imageUrl ? (
-                    <img
-                      src={artist.imageUrl}
-                      alt={artist.name}
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center opacity-40">
-                      <User size={28} />
-                    </div>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  disabled={playingArtistId === artist.id}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void handlePlaySimilarArtist(artist);
-                  }}
-                  aria-label={`Play ${artist.name}`}
-                  className="bg-primary text-primary-foreground ring-background/70 absolute right-0.5 bottom-0.5 z-10 flex size-8 cursor-pointer items-center justify-center rounded-full shadow-md ring-2 transition hover:scale-105 active:scale-90 disabled:opacity-70"
-                >
-                  {playingArtistId === artist.id ? (
-                    <Loader2 size={13} className="animate-spin" />
-                  ) : (
-                    <Play size={13} fill="currentColor" />
-                  )}
-                </button>
-              </div>
-              <button
-                onClick={() => {
-                  haptic('light');
-                  void navigate({
-                    to: '/search',
-                    search: { q: artist.name },
-                  });
-                }}
-                className="text-left"
-              >
-                <div className="truncate text-xs font-bold">{artist.name}</div>
-                <div className="truncate text-[10px] opacity-65">
-                  {artist.reason}
-                </div>
-              </button>
-            </div>
+                  Search Artist
+                </Popover.Item>
+              }
+            />
           )}
         />
       )}
 
-      {/* Albums & Releases from Your Artists */}
+      {/* Albums & Releases */}
       {feed && feed.albums.length > 0 && (
         <ShelfSection
           shelfKey="albums"
@@ -978,138 +966,97 @@ export const PersonalizedDashboard: FC = () => {
           containerWidth={containerWidth}
           expanded={Boolean(expandedShelves['albums'])}
           onToggleExpand={toggleShelfExpanded}
-          renderCard={(album, cardSizeClass) => {
+          renderCard={(album, isCarousel) => {
             const releaseYear = album.releaseDate?.slice(0, 4);
+            const subtitle = releaseYear
+              ? `${album.artistName} (${releaseYear})`
+              : album.artistName;
             return (
-              <button
+              <Card
                 key={`${album.id}-${album.title}`}
+                className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+                src={album.coverUrl}
+                title={album.title}
+                subtitle={subtitle}
                 onClick={() => void handleOpenAlbum(album)}
-                className={`border-border bg-muted/70 flex flex-col gap-1.5 rounded-xl border p-2.5 text-left transition active:scale-95 ${cardSizeClass}`}
-              >
-                <div className="bg-background relative aspect-square w-full overflow-hidden rounded-lg">
-                  {album.coverUrl ? (
-                    <img
-                      src={album.coverUrl}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center opacity-40">
-                      <Disc size={28} />
-                    </div>
-                  )}
-                  {releaseYear && (
-                    <span className="absolute top-1.5 left-1.5 rounded bg-black/70 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">
-                      {releaseYear}
-                    </span>
-                  )}
-                </div>
-                <div className="truncate text-xs font-bold">{album.title}</div>
-                <div className="truncate text-[10px] opacity-70">
-                  {album.artistName}
-                </div>
-              </button>
+                onPlay={() => void handleOpenAlbum(album)}
+                labels={{ play: 'Play album' }}
+              />
             );
           }}
         />
       )}
 
-      {/* Mixes For You */}
+      {/* Mixes for You */}
       {feed && feed.mixes.length > 0 && (
         <ShelfSection
           shelfKey="mixes"
           titleText="Mixes for You"
           items={feed.mixes}
-          wide
           layoutMode={shelfLayout}
           containerWidth={containerWidth}
           expanded={Boolean(expandedShelves['mixes'])}
           onToggleExpand={toggleShelfExpanded}
-          renderCard={(mix, cardSizeClass) => (
-            <div
+          renderCard={(mix, isCarousel) => (
+            <Card
               key={mix.id}
-              className={`border-border bg-muted/70 flex flex-col gap-2 rounded-xl border p-2.5 text-left ${cardSizeClass}`}
-            >
-              <div className="bg-background aspect-square w-full overflow-hidden rounded-lg">
-                {mix.pictureUrl ? (
-                  <img
-                    src={mix.pictureUrl}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <div className="flex size-full items-center justify-center opacity-40">
-                    <ListMusic size={28} />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <div className="truncate text-xs font-bold">{mix.title}</div>
-                <div className="text-[10px] opacity-65">
-                  {mix.trackCount} tracks • {mix.seedArtist}
-                </div>
-              </div>
-              <div className="mt-auto flex items-center gap-1.5 text-[11px] font-bold">
-                <button
-                  onClick={() => void handleMixAction(mix, 'play')}
-                  className="bg-primary text-primary-foreground inline-flex flex-1 items-center justify-center gap-1 rounded-lg py-1 transition active:scale-95"
-                >
-                  <Play size={11} fill="currentColor" /> Play
-                </button>
-                <button
+              className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+              src={mix.pictureUrl}
+              title={mix.title}
+              subtitle={`${mix.trackCount} tracks · ${mix.seedArtist}`}
+              onClick={() => void handleMixAction(mix, 'play')}
+              onPlay={() => void handleMixAction(mix, 'play')}
+              labels={{ play: 'Play mix', menu: 'Mix actions' }}
+              menuItems={
+                <Popover.Item
+                  icon={<Bookmark size={14} />}
                   onClick={() => void handleMixAction(mix, 'save')}
-                  aria-label={`Save ${mix.title}`}
-                  title="Save to Playlists"
-                  className="border-border bg-background/70 inline-flex items-center justify-center rounded-lg border px-2 py-1 transition active:scale-95"
                 >
-                  <Bookmark size={12} />
-                </button>
-              </div>
-            </div>
+                  Save to Playlists
+                </Popover.Item>
+              }
+            />
           )}
         />
       )}
 
-      {/* Jump Back In — Most Played Tracks */}
+      {/* Jump Back In */}
       {topTracks.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-extrabold">Jump Back In</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {topTracks.map((t) => (
-              <button
+        <ShelfSection
+          shelfKey="jump-back-in"
+          titleText="Jump Back In"
+          items={topTracks}
+          layoutMode={shelfLayout}
+          containerWidth={containerWidth}
+          expanded={Boolean(expandedShelves['jump-back-in'])}
+          onToggleExpand={toggleShelfExpanded}
+          renderCard={(t, isCarousel) => {
+            const trackObj = makeStatTrack(t);
+            return (
+              <Card
                 key={t.key}
-                onClick={() => playStatTrack(t)}
-                className="border-border bg-muted/70 flex items-center gap-2.5 overflow-hidden rounded-xl border p-2 text-left transition active:scale-95"
-              >
-                <div className="bg-background relative size-10 shrink-0 overflow-hidden rounded-lg">
-                  {t.coverUrl ? (
-                    <img
-                      src={t.coverUrl}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex size-full items-center justify-center opacity-50">
-                      <Music2 size={16} />
-                    </div>
-                  )}
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 text-white opacity-0 transition hover:opacity-100">
-                    <Play size={14} fill="currentColor" />
-                  </div>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-xs font-bold">{t.title}</div>
-                  <div className="truncate text-[10px] opacity-70">
-                    {t.artist}
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
+                className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+                src={t.coverUrl}
+                title={t.title}
+                subtitle={t.artist}
+                onClick={() => playTrackNow(trackObj)}
+                onPlay={() => playTrackNow(trackObj)}
+                labels={{ play: 'Play', menu: 'Track actions' }}
+                menuItems={
+                  <Popover.Item
+                    icon={<Plus size={14} />}
+                    onClick={() => queueSingleTrack(trackObj)}
+                  >
+                    Add to Queue
+                  </Popover.Item>
+                }
+              />
+            );
+          }}
+        />
       )}
 
-      {/* Your Playlists Quick Shelf */}
+      {/* Your Playlists */}
       {playlists.length > 0 && (
         <ShelfSection
           shelfKey="your-playlists"
@@ -1120,64 +1067,65 @@ export const PersonalizedDashboard: FC = () => {
           expanded={Boolean(expandedShelves['your-playlists'])}
           onToggleExpand={toggleShelfExpanded}
           headerExtras={
-            <button
+            <Button
+              variant="tertiary"
+              size="xs"
+              className="gap-1"
               onClick={() => void navigate({ to: '/playlists' })}
-              className="text-xs font-bold opacity-70 hover:opacity-100"
             >
-              See all →
-            </button>
+              <span>See all</span>
+              <ArrowRight size={13} />
+            </Button>
           }
-          renderCard={(pl, cardSizeClass) => (
-            <button
-              key={pl.id}
-              onClick={() => {
-                haptic('light');
-                void navigate({
-                  to: '/playlists/$playlistId',
-                  params: { playlistId: pl.id },
-                });
-              }}
-              className={`border-border bg-muted/70 flex flex-col gap-1.5 rounded-xl border p-2.5 text-left transition active:scale-95 ${cardSizeClass}`}
-            >
-              <div className="bg-background flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg">
-                {pl.thumbnails?.[0] ? (
-                  <img
-                    src={pl.thumbnails[0]}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                ) : (
-                  <ListMusic size={28} className="opacity-40" />
-                )}
-              </div>
-              <div className="truncate text-xs font-bold">{pl.name}</div>
-              <div className="text-[10px] opacity-65">
-                {pl.itemCount} track{pl.itemCount === 1 ? '' : 's'}
-              </div>
-            </button>
-          )}
+          renderCard={(pl, isCarousel) => {
+            const thumbs = pl.thumbnails ?? [];
+            const singleThumb = thumbs[0];
+            return (
+              <Card
+                key={pl.id}
+                className={isCarousel ? 'w-42 shrink-0' : 'w-full'}
+                src={thumbs.length >= 4 ? undefined : singleThumb}
+                image={
+                  thumbs.length >= 4 ? (
+                    <Mosaic urls={thumbs} className="h-full w-full" />
+                  ) : undefined
+                }
+                title={pl.name}
+                subtitle={`${pl.itemCount} track${pl.itemCount === 1 ? '' : 's'}`}
+                onClick={() => {
+                  haptic('light');
+                  void navigate({
+                    to: '/playlists/$playlistId',
+                    params: { playlistId: pl.id },
+                  });
+                }}
+              />
+            );
+          }}
         />
       )}
 
-      {/* For Fans Of (Your Top Artists) */}
+      {/* Your Top Artists */}
       {topArtists.length > 0 && (
-        <section className="space-y-2">
-          <h3 className="text-sm font-extrabold">Your Top Artists</h3>
-          <div className="flex flex-wrap gap-1.5">
+        <section className="flex w-full flex-col gap-3">
+          <h2 className="text-xl font-bold">Your Top Artists</h2>
+          <div className="flex flex-wrap gap-2">
             {topArtists.map((a) => (
-              <button
+              <Button
                 key={a.name}
+                variant="secondary"
+                size="sm"
+                className="gap-2"
                 onClick={() => {
                   haptic('light');
                   void navigate({ to: '/search', search: { q: a.name } });
                 }}
-                className="border-border bg-muted/70 rounded-full border px-3 py-1.5 text-xs font-bold transition active:scale-95"
               >
-                {a.name}{' '}
-                <span className="font-mono text-[10px] opacity-65">
-                  ({a.plays})
-                </span>
-              </button>
+                <span>{a.name}</span>
+                <Badge variant="pill" color="secondary">
+                  {a.plays}
+                </Badge>
+              </Button>
             ))}
           </div>
         </section>
