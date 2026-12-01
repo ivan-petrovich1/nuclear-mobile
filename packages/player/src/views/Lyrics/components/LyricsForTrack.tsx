@@ -41,7 +41,7 @@ export const LyricsForTrack: FC<LyricsForTrackProps> = ({ currentItem }) => {
         data-testid="lyrics-scroll-area"
         viewportRef={viewportRef}
         className="min-h-0 flex-1"
-        viewportClassName="scroll-smooth mask-y-from-95% px-10 py-10"
+        viewportClassName="scroll-smooth mask-y-from-95% px-4 py-6 md:px-10 md:py-10"
       >
         <LyricsContent
           currentItem={currentItem}

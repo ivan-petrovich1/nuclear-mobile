@@ -31,7 +31,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { pickArtwork, type RepeatMode, type Track } from '@nuclearplayer/model';
@@ -117,7 +117,10 @@ export const MobileAndroidShell: FC = () => {
   const goToId = useQueueStore((s) => s.goToId);
   const clearQueue = useQueueStore((s) => s.clearQueue);
 
-  const { src, status, seek: position, duration } = useSoundStore();
+  const src = useSoundStore((state) => state.src);
+  const status = useSoundStore((state) => state.status);
+  const duration = useSoundStore((state) => state.duration);
+  const position = useSoundStore((state) => state.seek);
   const { stage: karaokeAiStage, percent: karaokeAiPercent } =
     useKaraokeAiStore();
   const isPlaying = status === 'playing';
@@ -133,7 +136,13 @@ export const MobileAndroidShell: FC = () => {
     useCoreSetting<boolean>('playback.exportDownloadsToPublicFolder');
 
   const trackActions = useTrackActions();
-  const customWallpaper = useCustomWallpaperStore();
+  const customWallpaperEnabled = useCustomWallpaperStore(
+    (state) => state.enabled,
+  );
+  const customWallpaperImageDataUrl = useCustomWallpaperStore(
+    (state) => state.imageDataUrl,
+  );
+  const customWallpaperDim = useCustomWallpaperStore((state) => state.dim);
   const downloadedItems = useDownloadStore((s) => s.items);
   const downloadingKeys = useDownloadStore((s) => s.downloadingKeys);
   const downloadTrack = useDownloadStore((s) => s.downloadTrack);
@@ -141,43 +150,98 @@ export const MobileAndroidShell: FC = () => {
   const removeDownload = useDownloadStore((s) => s.removeDownload);
   const clearAllDownloads = useDownloadStore((s) => s.clearAllDownloads);
 
-  const {
-    nowPlayingOpen,
-    nowPlayingTab,
-    sleepEndAt,
-    oledBlackMode,
-    sponsorBlockEnabled,
-    preResolveEnabled,
-    playbackSpeed,
-    preservePitch,
-    dominantColor,
-    syncedLyrics,
-    plainLyrics,
-    lyricsLoading,
-    preResolvedIds,
-    loopA,
-    loopB,
-    trackBookmarks,
-    visualizerEnabled,
-    floatingLyricsEnabled,
-    karaokeEnabled,
-    karaokeMode,
-    setNowPlayingOpen,
-    setNowPlayingTab,
-    cycleSleepTimer,
-    setOledBlackMode,
-    setFloatingLyricsEnabled,
-    setSponsorBlockEnabled,
-    setPreResolveEnabled,
-    setLoopA,
-    setLoopB,
-    clearLoop,
-    setTrackBookmark,
-    setKaraokeEnabled,
-    setKaraokeMode,
-  } = useMobileEnhancementsStore();
+  const nowPlayingOpen = useMobileEnhancementsStore(
+    (state) => state.nowPlayingOpen,
+  );
+  const nowPlayingTab = useMobileEnhancementsStore(
+    (state) => state.nowPlayingTab,
+  );
+  const sleepEndAt = useMobileEnhancementsStore((state) => state.sleepEndAt);
+  const oledBlackMode = useMobileEnhancementsStore(
+    (state) => state.oledBlackMode,
+  );
+  const sponsorBlockEnabled = useMobileEnhancementsStore(
+    (state) => state.sponsorBlockEnabled,
+  );
+  const preResolveEnabled = useMobileEnhancementsStore(
+    (state) => state.preResolveEnabled,
+  );
+  const playbackSpeed = useMobileEnhancementsStore(
+    (state) => state.playbackSpeed,
+  );
+  const preservePitch = useMobileEnhancementsStore(
+    (state) => state.preservePitch,
+  );
+  const dominantColor = useMobileEnhancementsStore(
+    (state) => state.dominantColor,
+  );
+  const syncedLyrics = useMobileEnhancementsStore(
+    (state) => state.syncedLyrics,
+  );
+  const plainLyrics = useMobileEnhancementsStore((state) => state.plainLyrics);
+  const lyricsLoading = useMobileEnhancementsStore(
+    (state) => state.lyricsLoading,
+  );
+  const preResolvedIds = useMobileEnhancementsStore(
+    (state) => state.preResolvedIds,
+  );
+  const loopA = useMobileEnhancementsStore((state) => state.loopA);
+  const loopB = useMobileEnhancementsStore((state) => state.loopB);
+  const trackBookmarks = useMobileEnhancementsStore(
+    (state) => state.trackBookmarks,
+  );
+  const visualizerEnabled = useMobileEnhancementsStore(
+    (state) => state.visualizerEnabled,
+  );
+  const floatingLyricsEnabled = useMobileEnhancementsStore(
+    (state) => state.floatingLyricsEnabled,
+  );
+  const karaokeEnabled = useMobileEnhancementsStore(
+    (state) => state.karaokeEnabled,
+  );
+  const karaokeMode = useMobileEnhancementsStore((state) => state.karaokeMode);
+  const setNowPlayingOpen = useMobileEnhancementsStore(
+    (state) => state.setNowPlayingOpen,
+  );
+  const setNowPlayingTab = useMobileEnhancementsStore(
+    (state) => state.setNowPlayingTab,
+  );
+  const cycleSleepTimer = useMobileEnhancementsStore(
+    (state) => state.cycleSleepTimer,
+  );
+  const setOledBlackMode = useMobileEnhancementsStore(
+    (state) => state.setOledBlackMode,
+  );
+  const setFloatingLyricsEnabled = useMobileEnhancementsStore(
+    (state) => state.setFloatingLyricsEnabled,
+  );
+  const setSponsorBlockEnabled = useMobileEnhancementsStore(
+    (state) => state.setSponsorBlockEnabled,
+  );
+  const setPreResolveEnabled = useMobileEnhancementsStore(
+    (state) => state.setPreResolveEnabled,
+  );
+  const setLoopA = useMobileEnhancementsStore((state) => state.setLoopA);
+  const setLoopB = useMobileEnhancementsStore((state) => state.setLoopB);
+  const clearLoop = useMobileEnhancementsStore((state) => state.clearLoop);
+  const setTrackBookmark = useMobileEnhancementsStore(
+    (state) => state.setTrackBookmark,
+  );
+  const setKaraokeEnabled = useMobileEnhancementsStore(
+    (state) => state.setKaraokeEnabled,
+  );
+  const setKaraokeMode = useMobileEnhancementsStore(
+    (state) => state.setKaraokeMode,
+  );
 
-  const wrappedStats = useWrappedStatsStore();
+  const wrappedTotalSeconds = useWrappedStatsStore(
+    (state) => state.totalSeconds,
+  );
+  const wrappedTotalPlays = useWrappedStatsStore((state) => state.totalPlays);
+  const wrappedArtistStats = useWrappedStatsStore((state) => state.artistStats);
+  const wrappedTrackStats = useWrappedStatsStore((state) => state.trackStats);
+  const wrappedHourBuckets = useWrappedStatsStore((state) => state.hourBuckets);
+  const wrappedActiveDays = useWrappedStatsStore((state) => state.activeDays);
   const p2pPeerAddress = useP2pSyncStore((s) => s.peerAddress);
   const remoteState = useP2pSyncStore((s) => s.remoteState);
   const sendHandoffToPeer = useP2pSyncStore((s) => s.sendHandoffToPeer);
@@ -245,6 +309,34 @@ export const MobileAndroidShell: FC = () => {
     nextItem &&
     (preResolvedIds[nextItem.id] ||
       downloadedItems[getTrackDownloadKey(nextItem.track)]),
+  );
+
+  const wrappedSummary = useMemo(() => {
+    const persona = computeListeningPersona(wrappedHourBuckets);
+    const streak = computeListeningStreak(wrappedActiveDays);
+    const mins = Math.round(wrappedTotalSeconds / 60);
+    const topArtists = Object.values(wrappedArtistStats)
+      .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
+      .slice(0, 5);
+    const topTracks = Object.values(wrappedTrackStats)
+      .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
+      .slice(0, 5);
+    return { persona, streak, mins, topArtists, topTracks };
+  }, [
+    wrappedActiveDays,
+    wrappedArtistStats,
+    wrappedHourBuckets,
+    wrappedTotalSeconds,
+    wrappedTrackStats,
+  ]);
+
+  const downloadedCount = useMemo(
+    () => Object.keys(downloadedItems).length,
+    [downloadedItems],
+  );
+  const downloadedList = useMemo(
+    () => Object.values(downloadedItems),
+    [downloadedItems],
   );
 
   const handleToggleShuffle = () => {
@@ -390,39 +482,42 @@ export const MobileAndroidShell: FC = () => {
     }
   }, [activeLyricIndex, nowPlayingOpen, nowPlayingTab]);
 
-  const handleSearchAllStreams = async (silentEmpty = false) => {
-    if (!track || !currentItem || searchingAllStreams) {
-      return;
-    }
-    setSearchingAllStreams(true);
-    try {
-      const all = await resolveAllProviderCandidates(track);
-      if (all.length === 0) {
-        if (!silentEmpty) {
-          toast.info('No additional streams found across sources');
-        }
-      } else {
-        const existing = track.streamCandidates ?? [];
-        const seen = new Set(
-          existing.map((c) => `${c.source?.provider ?? 'default'}:${c.id}`),
-        );
-        const extras = all.filter(
-          (c) => !seen.has(`${c.source?.provider ?? 'default'}:${c.id}`),
-        );
-        const combined = [...existing, ...extras];
-        useQueueStore.getState().updateItemState(currentItem.id, {
-          track: { ...track, streamCandidates: combined },
-        });
-        if (!silentEmpty) {
-          toast.success(
-            `Found ${combined.length} stream${combined.length === 1 ? '' : 's'} across sources`,
-          );
-        }
+  const handleSearchAllStreams = useCallback(
+    async (silentEmpty = false) => {
+      if (!track || !currentItem || searchingAllStreams) {
+        return;
       }
-    } finally {
-      setSearchingAllStreams(false);
-    }
-  };
+      setSearchingAllStreams(true);
+      try {
+        const all = await resolveAllProviderCandidates(track);
+        if (all.length === 0) {
+          if (!silentEmpty) {
+            toast.info('No additional streams found across sources');
+          }
+        } else {
+          const existing = track.streamCandidates ?? [];
+          const seen = new Set(
+            existing.map((c) => `${c.source?.provider ?? 'default'}:${c.id}`),
+          );
+          const extras = all.filter(
+            (c) => !seen.has(`${c.source?.provider ?? 'default'}:${c.id}`),
+          );
+          const combined = [...existing, ...extras];
+          useQueueStore.getState().updateItemState(currentItem.id, {
+            track: { ...track, streamCandidates: combined },
+          });
+          if (!silentEmpty) {
+            toast.success(
+              `Found ${combined.length} stream${combined.length === 1 ? '' : 's'} across sources`,
+            );
+          }
+        }
+      } finally {
+        setSearchingAllStreams(false);
+      }
+    },
+    [currentItem, searchingAllStreams, track],
+  );
 
   useEffect(() => {
     if (
@@ -436,7 +531,13 @@ export const MobileAndroidShell: FC = () => {
       autoSearchedStreamItemRef.current = currentItem.id;
       void handleSearchAllStreams(true);
     }
-  }, [streamPickerOpen, currentItem?.id]);
+  }, [
+    currentItem,
+    handleSearchAllStreams,
+    searchingAllStreams,
+    streamPickerOpen,
+    track,
+  ]);
 
   const handleArtTap = () => {
     const now = Date.now();
@@ -473,11 +574,11 @@ export const MobileAndroidShell: FC = () => {
         onChange={(e) => void handleImportBackup(e.target.files?.[0])}
       />
 
-      {/* Swipeable Android Mini-Player + Bottom Navigation Bar */}
+      {/* Mobile bottom chrome: mini-player + navigation */}
       <div
-        className="border-border z-20 flex w-full max-w-full min-w-0 shrink-0 flex-col overflow-hidden border-t"
+        className="border-border/60 bg-background z-20 flex w-full max-w-full min-w-0 shrink-0 flex-col border-t"
         style={{
-          backgroundColor: oledBlackMode ? '#000000' : 'var(--muted)',
+          backgroundColor: oledBlackMode ? '#000000' : undefined,
         }}
       >
         {/* App Update Banner (when a newer release is published on GitHub) */}
@@ -562,12 +663,11 @@ export const MobileAndroidShell: FC = () => {
         <LiveLyricTicker variant="mobile" />
         {track && (
           <div
-            className="relative flex cursor-pointer items-center gap-2.5 px-3 py-2 select-none"
+            className="relative mx-2 mt-2 mb-1 flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl px-2.5 py-2 select-none"
             style={{
-              backgroundImage: oledBlackMode
-                ? `linear-gradient(90deg, rgba(0,0,0,0.95), ${dominantColor}28)`
-                : `linear-gradient(90deg, var(--muted), ${dominantColor}33)`,
-              backgroundColor: oledBlackMode ? '#000000' : 'var(--muted)',
+              backgroundColor: oledBlackMode
+                ? `${dominantColor}18`
+                : `color-mix(in srgb, ${dominantColor} 14%, var(--muted))`,
             }}
             onTouchStart={(e) => {
               const t = e.touches[0];
@@ -709,91 +809,97 @@ export const MobileAndroidShell: FC = () => {
           </div>
         )}
 
-        {/* Native Android 5-Tab Bottom Navigation Bar */}
-        <nav className="border-border/40 grid h-13 grid-cols-5 items-center border-t px-1 text-[10px] font-semibold">
-          <button
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-transform active:scale-90 ${
-              location.pathname.startsWith('/dashboard')
-                ? 'text-primary font-bold'
-                : 'opacity-70'
-            }`}
-            onClick={() => {
-              haptic('light');
-              setNowPlayingOpen(false);
-              setOfflineDrawerOpen(false);
-              void navigate({ to: '/dashboard' });
-            }}
-          >
-            <Home size={17} />
-            <span>Home</span>
-          </button>
-
-          <button
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-transform active:scale-90 ${
-              location.pathname.startsWith('/playlists') &&
-              !nowPlayingOpen &&
-              !offlineDrawerOpen
-                ? 'text-primary font-bold'
-                : 'opacity-70'
-            }`}
-            onClick={() => {
-              haptic('light');
-              setNowPlayingOpen(false);
-              setOfflineDrawerOpen(false);
-              void navigate({ to: '/playlists' });
-            }}
-          >
-            <ListMusic size={17} />
-            <span>Playlists</span>
-          </button>
-
-          <button
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-transform active:scale-90 ${
-              nowPlayingOpen && nowPlayingTab === 'lyrics'
-                ? 'text-primary font-bold'
-                : 'opacity-70'
-            }`}
-            onClick={() => {
-              haptic('light');
-              setOfflineDrawerOpen(false);
-              setNowPlayingTab('lyrics');
-              setNowPlayingOpen(true);
-            }}
-          >
-            <MicVocal size={17} />
-            <span>Synced LRC</span>
-          </button>
-
-          <button
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-transform active:scale-90 ${
-              nowPlayingOpen && nowPlayingTab === 'dsp'
-                ? 'text-primary font-bold'
-                : 'opacity-70'
-            }`}
-            onClick={() => {
-              haptic('light');
-              setOfflineDrawerOpen(false);
-              setNowPlayingTab('dsp');
-              setNowPlayingOpen(true);
-            }}
-          >
-            <Sliders size={17} />
-            <span>EQ & DSP</span>
-          </button>
-
-          <button
-            className={`flex flex-col items-center justify-center gap-0.5 py-1 transition-transform active:scale-90 ${
-              offlineDrawerOpen ? 'text-primary font-bold' : 'opacity-70'
-            }`}
-            onClick={() => {
-              haptic('light');
-              setNowPlayingOpen(false);
-              setOfflineDrawerOpen(!offlineDrawerOpen);
-            }}
-          >
-            <FolderDown size={17} />
-            <span>Hub ({Object.keys(downloadedItems).length})</span>
-          </button>
+        {/* Bottom navigation */}
+        <nav className="grid h-14 grid-cols-5 items-center px-2 pb-0.5 text-[10px] font-semibold">
+          {[
+            {
+              key: 'home',
+              label: 'Home',
+              icon: Home,
+              active:
+                location.pathname.startsWith('/dashboard') &&
+                !nowPlayingOpen &&
+                !offlineDrawerOpen,
+              onClick: () => {
+                haptic('light');
+                setNowPlayingOpen(false);
+                setOfflineDrawerOpen(false);
+                void navigate({ to: '/dashboard' });
+              },
+            },
+            {
+              key: 'playlists',
+              label: 'Playlists',
+              icon: ListMusic,
+              active:
+                location.pathname.startsWith('/playlists') &&
+                !nowPlayingOpen &&
+                !offlineDrawerOpen,
+              onClick: () => {
+                haptic('light');
+                setNowPlayingOpen(false);
+                setOfflineDrawerOpen(false);
+                void navigate({ to: '/playlists' });
+              },
+            },
+            {
+              key: 'lyrics',
+              label: 'Lyrics',
+              icon: MicVocal,
+              active:
+                location.pathname.startsWith('/lyrics') &&
+                !nowPlayingOpen &&
+                !offlineDrawerOpen,
+              onClick: () => {
+                haptic('light');
+                setNowPlayingOpen(false);
+                setOfflineDrawerOpen(false);
+                void navigate({ to: '/lyrics' });
+              },
+            },
+            {
+              key: 'dsp',
+              label: 'EQ & DSP',
+              icon: Sliders,
+              active: nowPlayingOpen && nowPlayingTab === 'dsp',
+              onClick: () => {
+                haptic('light');
+                setOfflineDrawerOpen(false);
+                setNowPlayingTab('dsp');
+                setNowPlayingOpen(true);
+              },
+            },
+            {
+              key: 'hub',
+              label: `Hub (${Object.keys(downloadedItems).length})`,
+              icon: FolderDown,
+              active: offlineDrawerOpen,
+              onClick: () => {
+                haptic('light');
+                setNowPlayingOpen(false);
+                setOfflineDrawerOpen(!offlineDrawerOpen);
+              },
+            },
+          ].map(({ key, label, icon: Icon, active, onClick }) => (
+            <button
+              key={key}
+              className={`flex flex-col items-center justify-center gap-1 py-1 transition-colors active:scale-95 ${
+                active ? 'text-primary' : 'text-foreground/65'
+              }`}
+              onClick={onClick}
+            >
+              <span
+                className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                  active ? 'bg-primary/15' : ''
+                }`}
+              >
+                <Icon size={18} strokeWidth={active ? 2.4 : 2} />
+              </span>
+              <span className={active ? 'font-bold' : 'font-medium'}>
+                {label}
+              </span>
+            </button>
+          ))}
         </nav>
       </div>
 
@@ -874,16 +980,8 @@ export const MobileAndroidShell: FC = () => {
 
           {hubTab === 'wrapped' &&
             (() => {
-              const persona = computeListeningPersona(wrappedStats.hourBuckets);
-              const streak = computeListeningStreak(wrappedStats.activeDays);
-              const mins = Math.round(wrappedStats.totalSeconds / 60);
-              const topArtists = Object.values(wrappedStats.artistStats)
-                .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
-                .slice(0, 5);
-              const topTracks = Object.values(wrappedStats.trackStats)
-                .sort((a, b) => b.seconds - a.seconds || b.plays - a.plays)
-                .slice(0, 5);
-
+              const { persona, streak, mins, topArtists, topTracks } =
+                wrappedSummary;
               return (
                 <div className="flex-1 space-y-4 overflow-y-auto p-4">
                   {/* Persona Hero Card */}
@@ -909,7 +1007,7 @@ export const MobileAndroidShell: FC = () => {
                       </div>
                       <div className="rounded-xl bg-black/30 p-2.5">
                         <div className="text-lg font-extrabold">
-                          {wrappedStats.totalPlays}
+                          {wrappedTotalPlays}
                         </div>
                         <div className="text-[10px] opacity-75">PLAYS</div>
                       </div>
@@ -1131,12 +1229,12 @@ export const MobileAndroidShell: FC = () => {
               <div>
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">
-                    Downloaded Songs ({Object.keys(downloadedItems).length})
+                    Downloaded Songs ({downloadedCount})
                     {exportDownloadsToPublic
                       ? ' — Saved in App & Downloads/Nuclear/'
                       : ' — Offline App Cache'}
                   </h3>
-                  {Object.keys(downloadedItems).length > 0 && (
+                  {downloadedCount > 0 && (
                     <button
                       onClick={() => {
                         haptic('medium');
@@ -1148,7 +1246,7 @@ export const MobileAndroidShell: FC = () => {
                     </button>
                   )}
                 </div>
-                {Object.values(downloadedItems).length === 0 ? (
+                {downloadedCount === 0 ? (
                   <div className="border-border rounded-lg border p-6 text-center text-xs opacity-70">
                     No offline songs downloaded yet. Tap the{' '}
                     <strong>Download</strong> button on any song, playlist, or
@@ -1156,7 +1254,7 @@ export const MobileAndroidShell: FC = () => {
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    {Object.values(downloadedItems).map((item) => {
+                    {downloadedList.map((item) => {
                       const synthTrack: Track = {
                         title: item.title,
                         artists: [
@@ -1213,9 +1311,9 @@ export const MobileAndroidShell: FC = () => {
         <div
           className="animate-in slide-in-from-bottom-6 fixed inset-0 z-50 flex flex-col overflow-hidden pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(3.5rem,env(safe-area-inset-bottom))] duration-200 select-none"
           style={
-            customWallpaper.enabled && customWallpaper.imageDataUrl
+            customWallpaperEnabled && customWallpaperImageDataUrl
               ? {
-                  backgroundImage: `linear-gradient(rgba(0, 0, 0, ${Math.max(0.35, customWallpaper.dim)}), rgba(0, 0, 0, ${Math.max(0.5, customWallpaper.dim)})), url("${customWallpaper.imageDataUrl.replace(/["\\\r\n]/g, '')}")`,
+                  backgroundImage: `linear-gradient(rgba(0, 0, 0, ${Math.max(0.35, customWallpaperDim)}), rgba(0, 0, 0, ${Math.max(0.5, customWallpaperDim)})), url("${customWallpaperImageDataUrl.replace(/["\\\r\n]/g, '')}")`,
                   backgroundSize: 'cover',
                   backgroundPosition: 'center',
                   backgroundColor: '#000000',

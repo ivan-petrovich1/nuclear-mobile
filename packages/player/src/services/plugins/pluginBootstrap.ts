@@ -28,16 +28,7 @@ export const hydratePluginsFromRegistry = async (): Promise<void> => {
       new Date(a.installedAt).getTime() - new Date(b.installedAt).getTime(),
   );
 
-  const isMobile =
-    typeof window !== 'undefined' &&
-    (window.innerWidth < 768 ||
-      (typeof navigator !== 'undefined' &&
-        /Android/i.test(navigator.userAgent)));
-
   for (const entry of entries) {
-    if (isMobile && entry.id === 'nuclear-mini-player') {
-      continue;
-    }
     // TODO: Support non-managed paths (dev plugins)
     if (!(await isManagedPath(entry.path))) {
       continue;

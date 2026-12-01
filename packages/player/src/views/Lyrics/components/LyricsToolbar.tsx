@@ -42,7 +42,7 @@ export const LyricsToolbar: FC<LyricsToolbarProps> = ({
   const isSynced = !isNil(selectedType) && isSyncedLyricsType(selectedType);
 
   return (
-    <div className="flex h-14 shrink-0 items-center gap-1.5 px-10">
+    <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-1.5 px-4 py-2 md:px-10">
       {!isEmpty(sources) && (
         <LyricsSourcePicker
           data-testid="lyrics-source-picker"
@@ -56,7 +56,7 @@ export const LyricsToolbar: FC<LyricsToolbarProps> = ({
           }}
         />
       )}
-      <span className="flex-1" />
+      <span className="hidden flex-1 md:block" />
       {!isEmpty(sources) && !isNil(textSize) && (
         <Stepper
           decrementIcon={<AArrowDownIcon size={15} />}
